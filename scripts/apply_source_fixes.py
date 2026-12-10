@@ -96,16 +96,14 @@ for old, new in replacements:
         raise SystemExit(f"Patch precondition failed: expected one match, found {count}; refusing partial patch")
     s = s.replace(old, new, 1)
 
-# Kotlin 2.4.21's Compose Gradle plugin marker failed to resolve in CI.
-# Pin Kotlin and the matching Compose compiler plugin to 2.5.0.
+# Keep the source project's Kotlin version aligned with its Compose compiler plugin.
+# Kotlin 2.4.21 is the stable version already declared by the source version catalog.
 version_file = root / "gradle/libs.versions.toml"
 if not version_file.is_file():
     raise SystemExit(f"Version catalog not found: {version_file}")
 versions = version_file.read_text(encoding="utf-8")
-old_version = 'kotlin = "2.4.21"'
-if versions.count(old_version) != 1:
-    raise SystemExit("Kotlin version patch precondition failed; expected exactly kotlin = 2.4.21; refusing partial patch")
-versions = versions.replace(old_version, 'kotlin = "2.5.0"', 1)
+if versions.count('kotlin = "2.4.21"') != 1:
+    raise SystemExit("Kotlin version check failed; expected exactly kotlin = 2.4.21; refusing partial patch")
 
 # Persist Security Monitor posture checks into the existing diagnostic history.
 coordinator_file = root / "app/src/main/java/com/myra/assistant/viewmodel/coordinators/SecurityCoordinator.kt"
@@ -242,4 +240,4 @@ coordinator_file.write_text(coordinator, encoding="utf-8")
 service_file.write_text(service_source, encoding="utf-8")
 viewmodel_file.write_text(viewmodel, encoding="utf-8")
 activity_file.write_text(activity, encoding="utf-8")
-print(f"Applied {len(replacements)} NetHunter/Termux fixes, persisted Security Monitor findings, restored boot-tap service activation, and pinned Kotlin/Compose to 2.5.0")
+print(f"Applied {len(replacements)} NetHunter/Termux fixes, persisted Security Monitor findings, restored boot-tap service activation, and retained the source-aligned Kotlin/Compose version 2.4.21")
