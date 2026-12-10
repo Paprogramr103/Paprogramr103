@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Apply audited MYRA NetHunter/Termux safety fixes to an extracted source tree.
+
+The script intentionally fails closed if the expected source version differs, so
+CI never silently builds a partially patched project.
+"""
+from pathlib import Path
+import sys
+
+if len(sys.argv) != 2:
+    raise SystemExit("Usage: apply_source_fixes.py <extracted-project-directory>")
+root = Path(sys.argv[1]).resolve()
+target = root / "app/src/main/java/com/myra/assistant/security/NetHunterInventoryHelper.kt"
+if not target.is_file():
+    raise SystemExit(f"Required source file not found: {target}")
+s = target.read_text(encoding="utf-8")
+
+replacements = [
+("""        val suPaths = SU_CANDIDATE_PATHS.filter { path ->
+            runCatching { File(path).exists() }.getOrDefault(false)
+        }
+""", """        // A path marker alone is not proof of usable root; require an executable file.
+        val suPaths = SU_CANDIDATE_PATHS.filter { path ->
+            runCatching { File(path).let { it.isFile && it.canExecute() } }.getOrDefault(false)
+        }
+"""),
+("""        val chrootPaths = CHROOT_CANDIDATE_PATHS.filter { path ->
+            runCatching { File(path).exists() }.getOrDefault(false)
+        }
+""", """        // A shared-storage folder alone is not proof of a Kali root filesystem.
+        val chrootPaths = CHROOT_CANDIDATE_PATHS.filter { path ->
+            runCatching {
+                val root = File(path)
+                root.isDirectory && listOf("etc/os-release", "etc/issue", "bin/bash", "usr/bin/env")
+                    .any { File(root, it).isFile }
+            }.getOrDefault(false)
+        }
+"""),
+("""        val isRooted = suPaths.isNotEmpty() || magiskPaths.isNotEmpty()
+        val rootLabel = when {
+            magiskPaths.any { it.contains("ksu", ignoreCase = true) } -> "Root Detected (KernelSU marker)"
+            magiskPaths.any { it.contains("magisk", ignoreCase = true) } -> "Root Detected (Magisk marker)"
+            suPaths.isNotEmpty() -> "Root Binary Detected (${suPaths.first()})"
+            else -> "Non-Rooted (Standard Android Sandbox)"
+        }
+""", """        // Markers are evidence only; actual privilege requires an explicit user-approved su check.
+        val hasRootMarker = suPaths.isNotEmpty() || magiskPaths.isNotEmpty()
+        val isRooted = false
+        val rootLabel = if (hasRootMarker) {
+            "Possible Root Marker Found (elevated access not verified)"
+        } else {
+            "Root Not Verified (Standard Android App Sandbox)"
+        }
+"""),
+("""        val intent = Intent(ACTION_TERMUX_RUN_COMMAND).apply {
+""", """        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+            context.checkSelfPermission(PERMISSION_TERMUX_RUN_COMMAND) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return ToolExecutionResult(
+                success = false,
+                message = "MYRA is not authorized to run Termux commands. Grant Termux RUN_COMMAND permission, then enable allow-external-apps=true in Termux settings.",
+            )
+        }
+
+        val intent = Intent(ACTION_TERMUX_RUN_COMMAND).apply {
+"""),
+("""        return runCatching {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                context.startForegroundService(intent)
+            } else {
+                context.startService(intent)
+            }
+            ToolExecutionResult(
+                success = true,
+                message = "Sent read-only preset '${preset.title}' to Termux session.",
+            )
+""", """        return runCatching {
+            // Termux owns its command service and manages its own foreground session.
+            context.startService(intent)
+            ToolExecutionResult(
+                success = true,
+                message = "Read-only preset '${preset.title}' was dispatched to Termux. MYRA cannot verify command completion or output; check the Termux session.",
+            )
+"""),
+("""        const val ACTION_TERMUX_RUN_COMMAND = "com.termux.RUN_COMMAND"
+        const val TERMUX_RUN_COMMAND_SERVICE = "com.termux.app.RunCommandService"
+""", """        const val ACTION_TERMUX_RUN_COMMAND = "com.termux.RUN_COMMAND"
+        const val PERMISSION_TERMUX_RUN_COMMAND = "com.termux.permission.RUN_COMMAND"
+        const val TERMUX_RUN_COMMAND_SERVICE = "com.termux.app.RunCommandService"
+"""),
+]
+
+for old, new in replacements:
+    count = s.count(old)
+    if count != 1:
+        raise SystemExit(f"Patch precondition failed: expected one match, found {count}; refusing partial patch")
+    s = s.replace(old, new, 1)
+
+target.write_text(s, encoding="utf-8")
+print(f"Applied {len(replacements)} audited fixes to {target.relative_to(root)}")
