@@ -5,6 +5,13 @@ on:
     branches: [main]
     paths:
       - "myra.zip"
+      - "scripts/**"
+      - ".github/workflows/android.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "myra.zip"
+      - "scripts/**"
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
@@ -44,6 +51,9 @@ jobs:
           echo "Remaining Foojay references:"
           if grep -n "foojay-resolver-convention" myra-source/settings.gradle.kts; then exit 1; else echo "none"; fi
 
+      - name: Apply audited source fixes
+        run: python3 scripts/apply_source_fixes.py myra-source
+
       - name: Generate local debug keystore
         working-directory: myra-source
         run: |
@@ -57,10 +67,23 @@ jobs:
         working-directory: myra-source
         run: ./gradlew --no-daemon testDebugUnitTest
 
+      - name: Package patched source
+        run: |
+          cd myra-source
+          zip -qr "$GITHUB_WORKSPACE/MYRA-fixed-source.zip" . -x ".gradle/*" "app/build/*" "debug.keystore"
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: MYRA-debug-apk
           path: myra-source/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload patched source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: MYRA-fixed-source
+          path: MYRA-fixed-source.zip
           if-no-files-found: error
           retention-days: 14
