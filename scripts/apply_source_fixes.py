@@ -107,7 +107,48 @@ if versions.count(old_version) != 1:
     raise SystemExit("Kotlin version patch precondition failed; expected exactly kotlin = 2.4.21; refusing partial patch")
 versions = versions.replace(old_version, 'kotlin = "2.5.0"', 1)
 
+# Persist Security Monitor posture checks into the existing diagnostic history.
+coordinator_file = root / "app/src/main/java/com/myra/assistant/viewmodel/coordinators/SecurityCoordinator.kt"
+if not coordinator_file.is_file():
+    raise SystemExit(f"Required coordinator file not found: {coordinator_file}")
+coordinator = coordinator_file.read_text(encoding="utf-8")
+old_history_block = """            myraRepo.log(
+                "INFO",
+                "SecurityLab",
+                OtpSanitizer.redactIfSensitive(
+                    "Posture=${result.first.size} checks, Net=${result.third.transportLabel}, ${result.second.summary}",
+                ),
+            )
+"""
+new_history_block = """            // Persist each posture check so Security Monitor findings remain available
+            // in the existing diagnostic history after the screen is closed or app restarts.
+            result.first.forEach { finding ->
+                val level = when (finding.status) {
+                    com.myra.assistant.model.PostureStatus.CRITICAL -> "ERROR"
+                    com.myra.assistant.model.PostureStatus.WARNING -> "WARN"
+                    com.myra.assistant.model.PostureStatus.INFO,
+                    com.myra.assistant.model.PostureStatus.SECURE -> "INFO"
+                }
+                myraRepo.log(
+                    level,
+                    "SecurityFinding",
+                    "${finding.title}: ${finding.value}. ${finding.detail}",
+                )
+            }
+            myraRepo.log(
+                "INFO",
+                "SecurityLab",
+                OtpSanitizer.redactIfSensitive(
+                    "Posture=${result.first.size} checks, Net=${result.third.transportLabel}, ${result.second.summary}",
+                ),
+            )
+"""
+if coordinator.count(old_history_block) != 1:
+    raise SystemExit("Security history patch precondition failed; expected one original log block; refusing partial patch")
+coordinator = coordinator.replace(old_history_block, new_history_block, 1)
+
 # Write only after all patch preconditions have passed.
 target.write_text(s, encoding="utf-8")
 version_file.write_text(versions, encoding="utf-8")
-print(f"Applied {len(replacements)} audited source fixes and pinned Kotlin/Compose to 2.5.0")
+coordinator_file.write_text(coordinator, encoding="utf-8")
+print(f"Applied {len(replacements)} NetHunter/Termux fixes, persisted Security Monitor findings, and pinned Kotlin/Compose to 2.5.0")
