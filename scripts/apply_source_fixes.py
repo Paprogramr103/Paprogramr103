@@ -105,9 +105,9 @@ versions = version_file.read_text(encoding="utf-8")
 old_version = 'kotlin = "2.4.21"'
 if versions.count(old_version) != 1:
     raise SystemExit("Kotlin version patch precondition failed; expected exactly kotlin = 2.4.21; refusing partial patch")
-versions = versions.replace(old_version, 'kotlin = "2.4.20"', 1)
+versions = versions.replace(old_version, 'kotlin = "2.5.0"', 1)
 
 # Write only after all patch preconditions have passed.
 target.write_text(s, encoding="utf-8")
 version_file.write_text(versions, encoding="utf-8")
-print(f"Applied {len(replacements)} audited source fixes and pinned Kotlin/Compose to 2.4.20")
+print(f"Applied {len(replacements)} audited source fixes and pinned Kotlin/Compose to 2.5.0")
