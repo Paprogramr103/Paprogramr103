@@ -39,6 +39,10 @@ jobs:
           test -f myra-source/gradle/wrapper/gradle-wrapper.jar
           test -f myra-source/app/build.gradle.kts
           chmod +x myra-source/gradlew
+          # CI already provides JDK 17; remove optional Foojay auto-provisioner that cannot resolve in this build environment.
+          sed -i '/org.gradle.toolchains.foojay-resolver-convention/d' myra-source/settings.gradle.kts
+          echo "Remaining Foojay references:"
+          if grep -n "foojay-resolver-convention" myra-source/settings.gradle.kts; then exit 1; else echo "none"; fi
 
       - name: Generate local debug keystore
         working-directory: myra-source
