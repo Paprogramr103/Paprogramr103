@@ -65,6 +65,10 @@ jobs:
 
       - name: Run unit tests
         working-directory: myra-source
+        env:
+          # Robolectric fetches Android framework jars at test runtime. Use Maven Central's
+          # canonical endpoint instead of repo1, which can reject requests from CI runners.
+          JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2
         run: ./gradlew --no-daemon testDebugUnitTest
 
       - name: Package patched source
