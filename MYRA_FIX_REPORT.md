@@ -9,6 +9,7 @@ This branch applies a narrowly scoped, fail-closed patch to the source extracted
 - Termux command dispatch checks `com.termux.permission.RUN_COMMAND` before dispatch.
 - MYRA uses `startService` for Termux's external RunCommandService rather than starting it as an external foreground service.
 - UI feedback explicitly says dispatch is not proof that Termux completed the command or returned output.
+- Security Monitor now persists each device-posture check as a `SecurityFinding` entry in the existing diagnostic history, with severity mapped to INFO/WARN/ERROR.
 
 ## CI behavior
 - Pull requests targeting `main` now run the Android build and unit tests.
