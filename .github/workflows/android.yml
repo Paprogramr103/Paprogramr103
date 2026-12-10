@@ -1,0 +1,58 @@
+name: MYRA Android Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "myra.zip"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Extract MYRA source
+        run: |
+          test -s myra.zip
+          unzip -q myra.zip -d myra-source
+          test -f myra-source/gradlew
+          test -f myra-source/gradle/wrapper/gradle-wrapper.jar
+          test -f myra-source/app/build.gradle.kts
+          chmod +x myra-source/gradlew
+
+      - name: Install Android SDK packages
+        run: |
+          sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+          yes | sdkmanager --licenses >/dev/null
+
+      - name: Build MYRA debug APK
+        working-directory: myra-source
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Run unit tests
+        working-directory: myra-source
+        run: ./gradlew --no-daemon testDebugUnitTest
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: MYRA-debug-apk
+          path: myra-source/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
