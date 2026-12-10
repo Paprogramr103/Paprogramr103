@@ -96,5 +96,18 @@ for old, new in replacements:
         raise SystemExit(f"Patch precondition failed: expected one match, found {count}; refusing partial patch")
     s = s.replace(old, new, 1)
 
+# Kotlin 2.4.21's Compose Gradle plugin marker is not resolving in the build.
+# Pin to 2.4.20, whose Compose plugin is published and is compatible with AGP 9.1.1.
+version_file = root / "gradle/libs.versions.toml"
+if not version_file.is_file():
+    raise SystemExit(f"Version catalog not found: {version_file}")
+versions = version_file.read_text(encoding="utf-8")
+old_version = 'kotlin = "2.4.21"'
+if versions.count(old_version) != 1:
+    raise SystemExit("Kotlin version patch precondition failed; expected exactly kotlin = 2.4.21; refusing partial patch")
+versions = versions.replace(old_version, 'kotlin = "2.4.20"', 1)
+
+# Write only after all patch preconditions have passed.
 target.write_text(s, encoding="utf-8")
-print(f"Applied {len(replacements)} audited fixes to {target.relative_to(root)}")
+version_file.write_text(versions, encoding="utf-8")
+print(f"Applied {len(replacements)} audited source fixes and pinned Kotlin/Compose to 2.4.20")
