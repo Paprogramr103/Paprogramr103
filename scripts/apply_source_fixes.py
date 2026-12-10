@@ -147,8 +147,99 @@ if coordinator.count(old_history_block) != 1:
     raise SystemExit("Security history patch precondition failed; expected one original log block; refusing partial patch")
 coordinator = coordinator.replace(old_history_block, new_history_block, 1)
 
+# Resume enabled background services only after the user taps the post-boot notification.
+service_file = root / "app/src/main/java/com/myra/assistant/viewmodel/coordinators/ServiceAndCompanionCoordinator.kt"
+if not service_file.is_file():
+    raise SystemExit(f"Required service coordinator not found: {service_file}")
+service_source = service_file.read_text(encoding="utf-8")
+service_anchor = """    fun refreshPermissionsAndServices() {
+"""
+service_insert = """    fun resumeEnabledServicesAfterBoot() {
+        val prefs = settingsRepo.settings.value
+        val permissions = telemetry.readPermissionSnapshot()
+        val outcomes = mutableListOf<String>()
+
+        if (prefs.wakeWordEnabled) {
+            if (permissions.microphone) {
+                runCatching { app.startForegroundService(Intent(app, WakeWordService::class.java)) }
+                    .onSuccess { outcomes += "Voice trigger resumed" }
+                    .onFailure { outcomes += "Voice trigger blocked: \${it.javaClass.simpleName}" }
+            } else {
+                outcomes += "Voice trigger needs microphone permission"
+            }
+        }
+
+        if (prefs.callMonitorEnabled) {
+            if (permissions.phoneState) {
+                runCatching { app.startForegroundService(Intent(app, CallMonitorService::class.java)) }
+                    .onSuccess { outcomes += "Call Monitor resumed" }
+                    .onFailure { outcomes += "Call Monitor blocked: \${it.javaClass.simpleName}" }
+            } else {
+                outcomes += "Call Monitor needs Phone State permission"
+            }
+        }
+
+        if (prefs.overlayEnabled) {
+            if (permissions.overlay && permissions.microphone) {
+                val overlayIntent = Intent(app, MyraOverlayService::class.java).apply {
+                    action = MyraOverlayService.ACTION_SHOW_OVERLAY
+                }
+                runCatching { app.startForegroundService(overlayIntent) }
+                    .onSuccess { outcomes += "MYRA overlay resumed" }
+                    .onFailure { outcomes += "Overlay blocked: \${it.javaClass.simpleName}" }
+            } else {
+                outcomes += "Overlay needs display-over-apps and microphone permissions"
+            }
+        }
+
+        scope.launch {
+            myraRepo.log("INFO", "BootResume", outcomes.ifEmpty { listOf("No background services were enabled") }.joinToString("; "))
+        }
+        refreshPermissionsAndServices()
+    }
+
+"""
+if service_source.count(service_anchor) != 1:
+    raise SystemExit("Boot-resume patch precondition failed for service coordinator")
+service_source = service_source.replace(service_anchor, service_insert + service_anchor, 1)
+
+viewmodel_file = root / "app/src/main/java/com/myra/assistant/viewmodel/MainViewModel.kt"
+if not viewmodel_file.is_file():
+    raise SystemExit(f"Required MainViewModel not found: {viewmodel_file}")
+viewmodel = viewmodel_file.read_text(encoding="utf-8")
+viewmodel_anchor = """    fun toggleWakeWordService(enable: Boolean) = serviceCoordinator.toggleWakeWordService(enable)
+"""
+viewmodel_insert = """    fun resumeEnabledServicesAfterBoot() = serviceCoordinator.resumeEnabledServicesAfterBoot()
+
+"""
+if viewmodel.count(viewmodel_anchor) != 1:
+    raise SystemExit("Boot-resume patch precondition failed for MainViewModel")
+viewmodel = viewmodel.replace(viewmodel_anchor, viewmodel_insert + viewmodel_anchor, 1)
+
+activity_file = root / "app/src/main/java/com/myra/assistant/ui/main/MainActivity.kt"
+if not activity_file.is_file():
+    raise SystemExit(f"Required MainActivity not found: {activity_file}")
+activity = activity_file.read_text(encoding="utf-8")
+activity_import = "import com.myra.assistant.service.CallMonitorService\n"
+if activity.count(activity_import) != 1:
+    raise SystemExit("Boot-resume patch precondition failed for MainActivity import")
+activity = activity.replace(activity_import, activity_import + "import com.myra.assistant.service.BootReceiver\n", 1)
+activity_anchor = """        if (intent.getBooleanExtra(WakeWordService.EXTRA_WAKE_TRIGGERED, false)) {
+"""
+activity_insert = """        if (intent.getBooleanExtra(BootReceiver.EXTRA_BOOT_REACTIVATE, false)) {
+            viewModel.resumeEnabledServicesAfterBoot()
+            intent.removeExtra(BootReceiver.EXTRA_BOOT_REACTIVATE)
+        }
+"""
+if activity.count(activity_anchor) != 1:
+    raise SystemExit("Boot-resume patch precondition failed for MainActivity intent handler")
+activity = activity.replace(activity_anchor, activity_insert + activity_anchor, 1)
+
 # Write only after all patch preconditions have passed.
 target.write_text(s, encoding="utf-8")
 version_file.write_text(versions, encoding="utf-8")
 coordinator_file.write_text(coordinator, encoding="utf-8")
-print(f"Applied {len(replacements)} NetHunter/Termux fixes, persisted Security Monitor findings, and pinned Kotlin/Compose to 2.5.0")
+service_file.write_text(service_source, encoding="utf-8")
+viewmodel_file.write_text(viewmodel, encoding="utf-8")
+activity_file.write_text(activity, encoding="utf-8")
+print(f"Applied {len(replacements)} NetHunter/Termux fixes, persisted Security Monitor findings, restored boot-tap service activation, and pinned Kotlin/Compose to 2.5.0")
