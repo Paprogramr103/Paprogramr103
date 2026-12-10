@@ -10,6 +10,7 @@ This branch applies a narrowly scoped, fail-closed patch to the source extracted
 - MYRA uses `startService` for Termux's external RunCommandService rather than starting it as an external foreground service.
 - UI feedback explicitly says dispatch is not proof that Termux completed the command or returned output.
 - Security Monitor now persists each device-posture check as a `SecurityFinding` entry in the existing diagnostic history, with severity mapped to INFO/WARN/ERROR.
+- Android 14+ boot notification tap now resumes only the background services the user had previously enabled, after rechecking microphone, phone-state, and overlay permissions; the boot receiver itself still does not bypass Android foreground-service restrictions.
 
 ## CI behavior
 - Pull requests targeting `main` now run the Android build and unit tests.
