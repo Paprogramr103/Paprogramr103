@@ -2,7 +2,7 @@ name: MYRA Android Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, myra/verified-fixes-2026-12-10]
     paths:
       - "myra.zip"
       - "scripts/**"
