@@ -12,6 +12,10 @@ on:
       - "myra-overrides/**"
   workflow_dispatch:
 
+concurrency:
+  group: myra-android-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
