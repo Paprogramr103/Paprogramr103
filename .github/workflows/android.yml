@@ -61,7 +61,21 @@ jobs:
 
       - name: Build MYRA debug APK
         working-directory: myra-source
-        run: ./gradlew --no-daemon --stacktrace assembleDebug
+        run: |
+          # Retry transient Maven/Plugin Portal failures; a failed compile still fails all attempts.
+          for attempt in 1 2 3; do
+            echo "APK build attempt $attempt of 3"
+            if ./gradlew --no-daemon --stacktrace assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 30))
+              echo "Build failed; retrying after ${delay}s."
+              sleep "$delay"
+            fi
+          done
+          echo "APK build failed after 3 attempts."
+          exit 1
 
       - name: Run unit tests
         working-directory: myra-source
