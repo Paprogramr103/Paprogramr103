@@ -1066,7 +1066,7 @@ wake_replace(
             }""",
     """            if (res.matched) {
                 val now = android.os.SystemClock.elapsedRealtime()
-                if (now - lastWakeTriggerAt < 12000L) return true
+                if (lastWakeTriggerAt != 0L && now - lastWakeTriggerAt < 12000L) return false
                 lastWakeTriggerAt = now
                 val detected = res.matchedPhrase ?: "MYRA"
                 _statusNote.value = "Wake phrase detected. Tap the MYRA notification to activate."
