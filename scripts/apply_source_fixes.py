@@ -457,3 +457,170 @@ replace_exact(Path("app/src/main/java/com/myra/assistant/system/AndroidToolsExec
     gps + "    private suspend fun executeIpLookup(rawQuery: String): ToolExecutionResult {\n",
     "Implement permission-checked GPS lookup")
 print("Applied GPS/IP routing and image-to-Vision fixes.")
+
+
+# Capture Termux RUN_COMMAND completion output and exit status.
+model_file = root / "app/src/main/java/com/myra/assistant/model/SecurityModels.kt"
+model = model_file.read_text(encoding="utf-8")
+anchor = '    val summary: String = "",\n)'
+if model.count(anchor) != 1: raise SystemExit("Termux result model precondition failed")
+model = model.replace(anchor, '    val summary: String = "",\n    val lastTermuxOutput: String? = null,\n    val lastTermuxError: String? = null,\n    val lastTermuxExitCode: Int? = null,\n)', 1)
+
+receiver_file = root / "app/src/main/java/com/myra/assistant/security/TermuxCommandResultReceiver.kt"
+receiver = """package com.myra.assistant.security
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+class TermuxCommandResultReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val result = intent.getBundleExtra("result")
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+            .putString(OUT, result?.getString("stdout").orEmpty().take(6000))
+            .putString(ERR, result?.getString("stderr").orEmpty().take(6000))
+            .putString(INTERNAL_ERR, result?.getString("errmsg").orEmpty().take(3000))
+            .putInt(EXIT, result?.getInt("exitCode", -1) ?: -1)
+            .apply()
+    }
+    companion object {
+        const val PREFS = "myra_termux_results"
+        const val OUT = "stdout"
+        const val ERR = "stderr"
+        const val INTERNAL_ERR = "internal_error"
+        const val EXIT = "exit_code"
+    }
+}
+"""
+if receiver_file.exists(): raise SystemExit("Termux result receiver already exists")
+receiver_file.write_text(receiver, encoding="utf-8")
+
+helper_file = root / "app/src/main/java/com/myra/assistant/security/NetHunterInventoryHelper.kt"
+helper = helper_file.read_text(encoding="utf-8")
+if helper.count("import android.content.pm.PackageManager\n") != 1: raise SystemExit("Termux helper import precondition failed")
+helper = helper.replace("import android.content.pm.PackageManager\n", "import android.content.pm.PackageManager\nimport android.app.PendingIntent\n", 1)
+old = """                val root = File(path)
+                root.isDirectory && listOf("etc/os-release", "etc/issue", "bin/bash", "usr/bin/env")
+                    .any { File(root, it).isFile }
+"""
+new = """                val root = File(path)
+                val osRelease = File(root, "etc/os-release")
+                val kaliId = osRelease.isFile && runCatching {
+                    osRelease.readLines().any { line -> line.trim().startsWith("ID=") && line.contains("kali", ignoreCase = true) }
+                }.getOrDefault(false)
+                root.isDirectory && kaliId && File(root, "bin/bash").let { it.isFile && it.canExecute() }
+"""
+if helper.count(old) != 1: raise SystemExit("Strict Kali chroot precondition failed")
+helper = helper.replace(old,new,1)
+old = """            putExtra(EXTRA_TERMUX_BACKGROUND, false)
+            putExtra(EXTRA_TERMUX_SESSION_ACTION, "0")
+"""
+new = """            // Background mode returns stdout, stderr and exit code via PendingIntent.
+            putExtra(EXTRA_TERMUX_BACKGROUND, true)
+            putExtra(EXTRA_TERMUX_SESSION_ACTION, "0")
+            val callback = PendingIntent.getBroadcast(
+                context, 4100 + preset.ordinal,
+                Intent(context, TermuxCommandResultReceiver::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or
+                    (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0),
+            )
+            putExtra(EXTRA_TERMUX_PENDING_INTENT, callback)
+"""
+if helper.count(old) != 1: raise SystemExit("Termux PendingIntent precondition failed")
+helper = helper.replace(old,new,1)
+helper = helper.replace("MYRA cannot verify command completion or output; check the Termux session.", "refresh Security Monitor after it finishes to view captured output and exit code.")
+old = """        return NetHunterInventory(
+            isRooted = isRooted,
+"""
+new = """        val resultPrefs = context.getSharedPreferences(TermuxCommandResultReceiver.PREFS, Context.MODE_PRIVATE)
+        val output = resultPrefs.getString(TermuxCommandResultReceiver.OUT, null)
+        val error = listOf(resultPrefs.getString(TermuxCommandResultReceiver.ERR, null), resultPrefs.getString(TermuxCommandResultReceiver.INTERNAL_ERR, null))
+            .filterNotNull().filter { it.isNotBlank() }.joinToString("\\n").ifBlank { null }
+        return NetHunterInventory(
+            isRooted = isRooted,
+"""
+if helper.count(old) != 1: raise SystemExit("Termux result inventory read precondition failed")
+helper = helper.replace(old,new,1)
+old = """            summary = summary,
+        )
+"""
+new = """            summary = summary,
+            lastTermuxOutput = output,
+            lastTermuxError = error,
+            lastTermuxExitCode = if (resultPrefs.contains(TermuxCommandResultReceiver.EXIT)) resultPrefs.getInt(TermuxCommandResultReceiver.EXIT, -1) else null,
+        )
+"""
+if helper.count(old) != 1: raise SystemExit("Termux result inventory write precondition failed")
+helper = helper.replace(old,new,1)
+helper = helper.replace(
+    '        const val EXTRA_TERMUX_SESSION_ACTION = "com.termux.RUN_COMMAND_SESSION_ACTION"\n',
+    '        const val EXTRA_TERMUX_SESSION_ACTION = "com.termux.RUN_COMMAND_SESSION_ACTION"\n        const val EXTRA_TERMUX_PENDING_INTENT = "com.termux.RUN_COMMAND_PENDING_INTENT"\n', 1)
+if "EXTRA_TERMUX_PENDING_INTENT" not in helper: raise SystemExit("Termux pending-intent key insertion failed")
+
+# Non-interactive commands must terminate to produce a result.
+for old,new in [
+    ("uname -a && id && echo 'Press Enter to close'; read _", "uname -a; id"),
+    ("ip addr; echo '---'; ip route; echo 'Press Enter'; read _", "ip addr; echo '---'; ip route"),
+    ("ss -tuln 2>&1 || netstat -tuln 2>&1; echo 'Press Enter'; read _", "ss -tuln 2>&1 || netstat -tuln 2>&1"),
+    ("; echo 'Press Enter'; read _", ""),
+]:
+    if model.count(old) != 1: raise SystemExit("Non-interactive Termux preset precondition failed")
+    model = model.replace(old,new,1)
+
+advisor_file = root / "app/src/main/java/com/myra/assistant/security/ToolReadinessAdvisor.kt"
+advisor = advisor_file.read_text(encoding="utf-8")
+pairs = [
+('if (termuxInstalled) add("Termux installed (ready for allowlisted read-only presets & CLI audit)")',
+ 'if (termuxInstalled) add("Termux package installed; individual CLI binaries and execution are verified only after the CLI audit returns results.")'),
+('if (!termuxInstalled) add("Termux (com.termux) is NOT installed — install Termux from F-Droid & set allow-external-apps=true for CLI tools like nmap/dig/openssl.")',
+ 'if (!termuxInstalled) add("Termux is NOT installed. Install Termux from F-Droid, enable allow-external-apps=true and grant RUN_COMMAND permission.")\\n                    else add("Termux package presence does not prove nmap/dig/openssl are installed; inspect the CLI audit output and exit code.")'),
+('Triple(AdvisorActionType.RUN_TERMUX_PRESET_TOOLS, "Check Termux CLI Tools (nmap/dig/curl)", "tool_check")',
+ 'Triple(AdvisorActionType.RUN_TERMUX_PRESET_TOOLS, "Check installed CLI binaries (not an Nmap scan)", "tool_check")'),
+('nethunterInstalled || termuxInstalled -> "PARTIAL / INSTALLED TOOLS READY"',
+ 'nethunterInstalled || termuxInstalled -> "PARTIAL — APP INSTALLED; CHROOT/CLI NOT VERIFIED"'),
+]
+for old,new in pairs:
+    if advisor.count(old) != 1: raise SystemExit("Tool readiness accuracy precondition failed")
+    advisor = advisor.replace(old,new,1)
+
+screen_file = root / "app/src/main/java/com/myra/assistant/ui/screens/SecurityMonitorScreen.kt"
+screen = screen_file.read_text(encoding="utf-8")
+anchor = """        HorizontalDivider(color = MyraBorderSubtle)
+
+        Text(
+            text = "TERMUX READ-ONLY DEFENSIVE PRESETS",
+"""
+insert = """        inventory.lastTermuxExitCode?.let { code ->
+            HorizontalDivider(color = MyraBorderSubtle)
+            Text(
+                text = if (code == 0) "LAST TERMUX COMMAND: COMPLETED (exit 0)" else "LAST TERMUX COMMAND: FAILED (exit " + code + ")",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (code == 0) MyraGreen else MyraRed,
+            )
+            inventory.lastTermuxOutput?.takeIf { it.isNotBlank() }?.let {
+                Text(it.take(4000), style = MaterialTheme.typography.bodySmall, color = MyraTextSecondary, fontFamily = FontFamily.Monospace)
+            }
+            inventory.lastTermuxError?.takeIf { it.isNotBlank() }?.let {
+                Text(it.take(2000), style = MaterialTheme.typography.bodySmall, color = MyraRed, fontFamily = FontFamily.Monospace)
+            }
+        }
+
+        HorizontalDivider(color = MyraBorderSubtle)
+
+        Text(
+            text = "TERMUX READ-ONLY DEFENSIVE PRESETS",
+"""
+if screen.count(anchor) != 1: raise SystemExit("Termux result UI precondition failed")
+screen = screen.replace(anchor,insert,1)
+
+manifest_file = root / "app/src/main/AndroidManifest.xml"
+manifest = manifest_file.read_text(encoding="utf-8")
+anchor = "        <!-- Boot Receiver -->\n"
+decl = '        <receiver android:name=".security.TermuxCommandResultReceiver" android:enabled="true" android:exported="false" />\n\n'
+if manifest.count(anchor) != 1 or "TermuxCommandResultReceiver" in manifest: raise SystemExit("Termux receiver manifest precondition failed")
+manifest = manifest.replace(anchor,decl+anchor,1)
+
+model_file.write_text(model,encoding="utf-8")
+helper_file.write_text(helper,encoding="utf-8")
+advisor_file.write_text(advisor,encoding="utf-8")
+screen_file.write_text(screen,encoding="utf-8")
+manifest_file.write_text(manifest,encoding="utf-8")
+print("Added Termux completion callback/output/exit-code UI, non-interactive allowlisted presets, strict Kali chroot validation and honest readiness labels.")
