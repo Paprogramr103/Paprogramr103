@@ -157,4 +157,14 @@ patch_file(
     """prompt = memContext + "User question: " + fallback,""",
     """prompt = conversationContext + memContext + "User question: " + fallback,""",
 )
+patch_file(
+    "app/src/main/java/com/myra/assistant/ai/tools/AssistantPlanner.kt",
+    'Regex("""(?i)\\b(weather|mausam|temperature|in|of|ka|ki|batao|check)\\b""")',
+    'Regex("""(?i)\\b(weather|mausam|temperature|in|of|aaj|today|abhi|current|ka|ki|ke|batao|bataiye|check)\\b""")',
+)
+patch_file(
+    "app/src/main/java/com/myra/assistant/ai/tools/AssistantPlanner.kt",
+    'Regex("""(?i)\\b(news|khabar|headlines|latest|batao|dikhao|of|about)\\b""")',
+    'Regex("""(?i)\\b(news|khabar|headlines|latest|aaj|today|ka|ki|ke|batao|bataiye|dikhao|dikhaao|top|of|about)\\b""")',
+)
 print("MYRA AI Brain knowledge and Hindi/Hinglish web-routing patch applied.")
