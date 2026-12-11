@@ -571,7 +571,8 @@ pairs = [
 ('if (termuxInstalled) add("Termux installed (ready for allowlisted read-only presets & CLI audit)")',
  'if (termuxInstalled) add("Termux package installed; individual CLI binaries and execution are verified only after the CLI audit returns results.")'),
 ('if (!termuxInstalled) add("Termux (com.termux) is NOT installed — install Termux from F-Droid & set allow-external-apps=true for CLI tools like nmap/dig/openssl.")',
- 'if (!termuxInstalled) add("Termux is NOT installed. Install Termux from F-Droid, enable allow-external-apps=true and grant RUN_COMMAND permission.")\\n                    else add("Termux package presence does not prove nmap/dig/openssl are installed; inspect the CLI audit output and exit code.")'),
+ 'if (!termuxInstalled) add("Termux is NOT installed. Install Termux from F-Droid, enable allow-external-apps=true and grant RUN_COMMAND permission.")
+                    else add("Termux package presence does not prove nmap/dig/openssl are installed; inspect the CLI audit output and exit code.")'),
 ('Triple(AdvisorActionType.RUN_TERMUX_PRESET_TOOLS, "Check Termux CLI Tools (nmap/dig/curl)", "tool_check")',
  'Triple(AdvisorActionType.RUN_TERMUX_PRESET_TOOLS, "Check installed CLI binaries (not an Nmap scan)", "tool_check")'),
 ('nethunterInstalled || termuxInstalled -> "PARTIAL / INSTALLED TOOLS READY"',
