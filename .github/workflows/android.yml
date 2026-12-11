@@ -36,14 +36,11 @@ jobs:
 
       - name: Select and extract the NEW MYRA ZIP
         run: |
-          if [ -s "myra (3).zip" ]; then
-            ARCHIVE="myra (3).zip"
-          elif [ -s "myra.zip" ]; then
-            ARCHIVE="myra.zip"
-          else
-            echo "::error::No MYRA source ZIP found in the selected branch"
+          if [ ! -s "myra (3).zip" ]; then
+            echo "::error::The required NEW archive 'myra (3).zip' is missing; refusing to build any older ZIP"
             exit 1
           fi
+          ARCHIVE="myra (3).zip"
           echo "Building source archive: $ARCHIVE"
           unzip -t "$ARCHIVE"
           mkdir -p myra-source
@@ -83,6 +80,19 @@ jobs:
       - name: Run unit tests
         working-directory: myra-source
         run: ./gradlew --no-daemon testDebugUnitTest
+
+      - name: Upload extracted source for AI Brain audit
+        uses: actions/upload-artifact@v4
+        with:
+          name: MYRA-new-zip-extracted-source
+          path: |
+            myra-source/app/src/**
+            myra-source/app/build.gradle.kts
+            myra-source/settings.gradle.kts
+            myra-source/build.gradle.kts
+            myra-source/gradle/libs.versions.toml
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
