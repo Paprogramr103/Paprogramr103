@@ -22,29 +22,29 @@ policy.write_text(Path("myra-overrides/MyraKnowledgePolicy.kt").read_text(encodi
 
 patch_file(
     "app/src/main/java/com/myra/assistant/ai/GeminiLiveClient.kt",
-    "                Critical rules:\\n",
-    "                ${MyraKnowledgePolicy.SYSTEM_PROMPT}\\n                Critical rules:\\n",
+    "                Critical rules:\n",
+    "                \${MyraKnowledgePolicy.SYSTEM_PROMPT}\n                Critical rules:\n",
 )
 
 patch_file(
     "app/src/main/java/com/myra/assistant/viewmodel/coordinators/AssistantBrainCoordinator.kt",
-    "import com.myra.assistant.ai.tools.AssistantPlanner\\n",
-    "import com.myra.assistant.ai.MyraKnowledgePolicy\\nimport com.myra.assistant.ai.tools.AssistantPlanner\\n",
+    "import com.myra.assistant.ai.tools.AssistantPlanner\n",
+    "import com.myra.assistant.ai.MyraKnowledgePolicy\nimport com.myra.assistant.ai.tools.AssistantPlanner\n",
 )
 patch_file(
     "app/src/main/java/com/myra/assistant/viewmodel/coordinators/AssistantBrainCoordinator.kt",
     "                    val ai = geminiRest.generateText(memContext + fallback)",
-    "                    val ai = geminiRest.generateText(\\n                        prompt = memContext + \"User question: \" + fallback,\\n                        systemHint = MyraKnowledgePolicy.SYSTEM_PROMPT,\\n                    )",
+    "                    val ai = geminiRest.generateText(\n                        prompt = memContext + \"User question: \" + fallback,\n                        systemHint = MyraKnowledgePolicy.SYSTEM_PROMPT,\n                    )",
 )
 patch_file(
     "app/src/main/java/com/myra/assistant/ai/tools/AssistantPlanner.kt",
     'lower.startsWith("search ") || lower.contains("google ") || lower.contains("web search") -> {',
-    'lower.startsWith("search ") || lower.contains("google ") || lower.contains("web search") ||\\n                lower.contains("browser se") || lower.contains("browser par") ||\\n                lower.contains("internet par") || lower.contains("online search") ||\\n                lower.contains("dhundo") || lower.contains("dhoondo") || lower.contains("khojo") -> {',
+    'lower.startsWith("search ") || lower.contains("google ") || lower.contains("web search") ||\n                lower.contains("browser se") || lower.contains("browser par") ||\n                lower.contains("internet par") || lower.contains("online search") ||\n                lower.contains("dhundo") || lower.contains("dhoondo") || lower.contains("khojo") -> {',
 )
 patch_file(
     "app/src/main/java/com/myra/assistant/ai/tools/AssistantPlanner.kt",
-    'Regex("""(?i)\\\\b(web\\\\s+search|search|google|for|karo)\\\\b""")',
-    'Regex("""(?i)\\\\b(web\\\\s+search|search|google|browser|internet|online|par|se|for|karo|dhundo|dhoondo|khojo)\\\\b""")',
+    'Regex("""(?i)\\b(web\\s+search|search|google|for|karo)\\b""")',
+    'Regex("""(?i)\\b(web\\s+search|search|google|browser|internet|online|par|se|for|karo|dhundo|dhoondo|khojo)\\b""")',
 )
 patch_file(
     "app/src/main/java/com/myra/assistant/viewmodel/MainViewModel.kt",
