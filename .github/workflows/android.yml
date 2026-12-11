@@ -5,7 +5,7 @@ on:
   push:
     branches: [main, myra/build-new-ai-studio-zip-2026-12-11]
     paths:
-      - "myra.zip"
+      - "myra (3).zip"
       - ".github/workflows/android.yml"
   pull_request:
     branches: [main]
@@ -49,6 +49,33 @@ jobs:
           sed -i '/org.gradle.toolchains.foojay-resolver-convention/d' myra-source/settings.gradle.kts
           echo "Remaining Foojay references:"
           if grep -n "foojay-resolver-convention" myra-source/settings.gradle.kts; then exit 1; else echo "none"; fi
+
+      - name: Audit existing News and browser implementation
+        working-directory: myra-source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          roots = [Path("app/src/main/java"), Path("app/src/main/res")]
+          terms = ("news", "rss", "websearch", "web_search", "browser", "customtabs", "openurl", "searchquery", "internet")
+          hits = 0
+          for root in roots:
+              if not root.exists():
+                  continue
+              for path in root.rglob("*"):
+                  if not path.is_file() or path.suffix.lower() not in {".kt", ".java", ".xml"}:
+                      continue
+                  try:
+                      lines = path.read_text(errors="ignore").splitlines()
+                  except OSError:
+                      continue
+                  selected = [(i, line.strip()) for i, line in enumerate(lines, 1) if any(term in line.lower() for term in terms)]
+                  if selected:
+                      print(f"\\n=== {path} ===")
+                      for number, line in selected[:30]:
+                          print(f"{number}: {line[:240]}")
+                          hits += 1
+          print(f"\\nNEWS_BROWSER_AUDIT_MATCHES={hits}")
+          PY
 
       - name: Inspect NetHunter action routing
         working-directory: myra-source
