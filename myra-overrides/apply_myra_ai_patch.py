@@ -51,6 +51,11 @@ replace_once(
     'val q = clause.replace(Regex("""(?i)\\b(web\\s+search|search|google|browser|internet|online|par|se|for|karo|dhundo|dhoondo|khojo)\\b"""), "").trim()',
 )
 replace_once(
+replace_once(
+    "app/src/main/java/com/myra/assistant/viewmodel/coordinators/SecurityCoordinator.kt",
+    "            AdvisorActionType.NONE -> Unit",
+    "            AdvisorActionType.OPEN_NETHUNTER_WIZARD -> onToast(\\"NetHunter setup wizard is not available in this build yet\\")\\n            AdvisorActionType.NONE -> Unit",
+)
     "app/src/main/java/com/myra/assistant/viewmodel/MainViewModel.kt",
     """        return lower.startsWith("weather ") || lower.startsWith("mausam ") ||
             lower.startsWith("news ") || lower.startsWith("search ") ||
