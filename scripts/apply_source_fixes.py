@@ -241,3 +241,93 @@ service_file.write_text(service_source, encoding="utf-8")
 viewmodel_file.write_text(viewmodel, encoding="utf-8")
 activity_file.write_text(activity, encoding="utf-8")
 print(f"Applied {len(replacements)} NetHunter/Termux fixes, persisted Security Monitor findings, restored boot-tap service activation, and retained the source-aligned Kotlin/Compose version 2.4.21")
+
+
+# Add an explicit preview + user confirmation before any SOS countdown or immediate dispatch.
+sos_file = root / "app/src/main/java/com/myra/assistant/ui/screens/SosSafetyScreen.kt"
+if not sos_file.is_file():
+    raise SystemExit(f"Required SOS screen not found: {sos_file}")
+sos = sos_file.read_text(encoding="utf-8")
+alert_import = "import androidx.compose.material3.AlertDialog\\n"
+if alert_import not in sos:
+    anchor = "import androidx.compose.material3.Button\\n"
+    if sos.count(anchor) != 1:
+        raise SystemExit("SOS confirmation patch precondition failed for imports")
+    sos = sos.replace(anchor, alert_import + anchor, 1)
+state_anchor = """    var countdownDraft by remember(settings.sosCountdownSeconds) {
+        mutableStateOf(settings.sosCountdownSeconds.toString())
+    }
+"""
+state_insert = state_anchor + """    var showCountdownConfirm by remember { mutableStateOf(false) }
+    var showImmediateConfirm by remember { mutableStateOf(false) }
+"""
+if sos.count(state_anchor) != 1:
+    raise SystemExit("SOS confirmation patch precondition failed for state")
+sos = sos.replace(state_anchor, state_insert, 1)
+if sos.count("onClick = onStartCountdown") != 1 or sos.count("onClick = onTriggerImmediateSos") != 1:
+    raise SystemExit("SOS confirmation patch precondition failed for trigger buttons")
+sos = sos.replace("onClick = onStartCountdown", "onClick = { showCountdownConfirm = true }", 1)
+sos = sos.replace("onClick = onTriggerImmediateSos", "onClick = { showImmediateConfirm = true }", 1)
+dialog_block = """
+    if (showCountdownConfirm) {
+        AlertDialog(
+            onDismissRequest = { showCountdownConfirm = false },
+            title = { Text("Review SOS before countdown") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("The countdown will activate the configured siren/strobe and open an SOS message handoff. MYRA will not send an SMS or WhatsApp message automatically.")
+                    Text(sosState.lastDistressPayload.ifBlank { settings.sosCustomMessage })
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showCountdownConfirm = false
+                    onStartCountdown()
+                }) { Text("Confirm and start countdown") }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { showCountdownConfirm = false }) { Text("Cancel") }
+            },
+        )
+    }
+    if (showImmediateConfirm) {
+        AlertDialog(
+            onDismissRequest = { showImmediateConfirm = false },
+            title = { Text("Confirm immediate SOS") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("This skips the countdown, activates the configured alert actions, and opens a message draft/share handoff. No message is sent automatically.")
+                    Text(sosState.lastDistressPayload.ifBlank { settings.sosCustomMessage })
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    showImmediateConfirm = false
+                    onTriggerImmediateSos()
+                }) { Text("Confirm immediate SOS") }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { showImmediateConfirm = false }) { Text("Cancel") }
+            },
+        )
+    }
+"""
+end_anchor = "    }\\n}"
+if not sos.endswith(end_anchor + "\\n") and not sos.endswith(end_anchor):
+    raise SystemExit("SOS confirmation patch precondition failed for function ending")
+sos = sos[:-len(end_anchor)] + "    }\\n" + dialog_block + "}\\n"
+sos_file.write_text(sos, encoding="utf-8")
+
+# Be explicit that YouTube search opens results; Android sandboxing cannot verify playback inside YouTube.
+youtube_file = root / "app/src/main/java/com/myra/assistant/system/PhoneControlExtensions.kt"
+if not youtube_file.is_file():
+    raise SystemExit(f"Required phone extensions file not found: {youtube_file}")
+youtube = youtube_file.read_text(encoding="utf-8")
+old_youtube = "ToolExecutionResult(true, \"Searching YouTube for '$query'.\")"
+new_youtube = "ToolExecutionResult(true, \"Opened YouTube results for '$query'. Select a video to play; Android does not expose reliable in-app playback confirmation to MYRA.\")"
+if youtube.count(old_youtube) != 1:
+    raise SystemExit("YouTube transparency patch precondition failed")
+youtube = youtube.replace(old_youtube, new_youtube, 1)
+youtube_file.write_text(youtube, encoding="utf-8")
+
+print("Added explicit SOS preview/confirmation gates; clarified YouTube playback verification boundary.")
