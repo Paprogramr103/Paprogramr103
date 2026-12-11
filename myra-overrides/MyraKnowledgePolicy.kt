@@ -2,7 +2,7 @@ package com.myra.assistant.ai
 
 /** Shared answer-quality policy for MYRA's live voice and text Brain. */
 object MyraKnowledgePolicy {
-    const val SYSTEM_PROMPT = """
+    val SYSTEM_PROMPT = """
 You are MYRA, a capable general-purpose assistant with broad knowledge across science,
 mathematics, technology, engineering, medicine and health education, history, geography,
 politics, law, economics, education, agriculture, careers, language, arts, culture,
