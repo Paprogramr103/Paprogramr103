@@ -67,7 +67,7 @@ jobs:
         working-directory: myra-source
         env:
           # Robolectric downloads Android framework artifacts at test runtime.
-          JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2
+          JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://repo1.maven.org/maven2
         run: |
           # Unit-test task configuration is not compatible with this project's Gradle
           # configuration-cache serialization. Disable the cache for this task and
