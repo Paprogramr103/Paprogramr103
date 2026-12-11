@@ -380,8 +380,7 @@ replace_exact(Path("app/src/main/java/com/myra/assistant/ai/CommandParser.kt"),
             lower.contains("अभी मैं कहाँ") || lower.contains("मेरा स्थान बताओ")
         ) return AppCommand(AppCommand.CURRENT_LOCATION)
 
-        val ipv4Match = Regex"""
-"GPS intent parser")
+        val ipv4Match = Regex""", "GPS intent parser")
 replace_exact(Path("app/src/main/java/com/myra/assistant/ai/CommandParser.kt"),
     '                    lower.contains("trace") || lower.contains("kya") || lower.contains("kahan") ||\n',
     '                    lower.contains("trace") ||\n', "Remove vague IP triggers")
