@@ -2,8 +2,11 @@ name: MYRA Android Build
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - myra/new-ai-studio-zip-2026-12-11
     paths:
+      - "myra (3).zip"
       - "myra.zip"
       - ".github/workflows/android.yml"
   workflow_dispatch:
@@ -15,7 +18,7 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     steps:
-      - name: Checkout repository
+      - name: Checkout selected MYRA branch
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
@@ -31,18 +34,42 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Extract MYRA source
+      - name: Select and extract the NEW MYRA ZIP
         run: |
-          test -s myra.zip
-          unzip -q myra.zip -d myra-source
+          if [ -s "myra (3).zip" ]; then
+            ARCHIVE="myra (3).zip"
+          elif [ -s "myra.zip" ]; then
+            ARCHIVE="myra.zip"
+          else
+            echo "::error::No MYRA source ZIP found in the selected branch"
+            exit 1
+          fi
+          echo "Building source archive: $ARCHIVE"
+          unzip -t "$ARCHIVE"
+          mkdir -p myra-source
+          unzip -q "$ARCHIVE" -d myra-source
+          # Support archives that contain one enclosing project directory.
+          if [ ! -f myra-source/gradlew ]; then
+            FOUND="$(find myra-source -mindepth 2 -maxdepth 3 -type f -name gradlew -print -quit)"
+            if [ -z "$FOUND" ]; then
+              echo "::error::gradlew not found in the selected ZIP"
+              find myra-source -maxdepth 3 -type f | head -80
+              exit 1
+            fi
+            PROJECT_DIR="$(dirname "$FOUND")"
+            mv "$PROJECT_DIR"/* myra-source/
+          fi
           test -f myra-source/gradlew
           test -f myra-source/gradle/wrapper/gradle-wrapper.jar
           test -f myra-source/app/build.gradle.kts
           chmod +x myra-source/gradlew
-          # CI already provides JDK 17; remove optional Foojay auto-provisioner that cannot resolve in this build environment.
-          sed -i '/org.gradle.toolchains.foojay-resolver-convention/d' myra-source/settings.gradle.kts
-          echo "Remaining Foojay references:"
-          if grep -n "foojay-resolver-convention" myra-source/settings.gradle.kts; then exit 1; else echo "none"; fi
+          if [ -f myra-source/settings.gradle.kts ]; then
+            sed -i '/org.gradle.toolchains.foojay-resolver-convention/d' myra-source/settings.gradle.kts
+          fi
+          if grep -R -n "foojay-resolver-convention" myra-source/settings.gradle.kts 2>/dev/null; then
+            echo "::error::Unexpected Foojay resolver reference remains"
+            exit 1
+          fi
 
       - name: Generate local debug keystore
         working-directory: myra-source
@@ -60,7 +87,7 @@ jobs:
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: MYRA-debug-apk
+          name: MYRA-new-zip-debug-apk
           path: myra-source/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
