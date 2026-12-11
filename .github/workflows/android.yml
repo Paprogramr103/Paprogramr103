@@ -66,10 +66,25 @@ jobs:
       - name: Run unit tests
         working-directory: myra-source
         env:
-          # Robolectric fetches Android framework jars at test runtime. Use Maven Central's
-          # canonical endpoint instead of repo1, which can reject requests from CI runners.
+          # Robolectric downloads Android framework artifacts at test runtime.
           JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2
-        run: ./gradlew --no-daemon testDebugUnitTest
+        run: |
+          # Unit-test task configuration is not compatible with this project's Gradle
+          # configuration-cache serialization. Disable the cache for this task and
+          # retry transient Maven Central 429/rate-limit responses.
+          for attempt in 1 2 3; do
+            echo "Unit test attempt $attempt of 3"
+            if ./gradlew --no-daemon --no-configuration-cache testDebugUnitTest; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 30))
+              echo "Unit tests failed; waiting ${delay}s before retry."
+              sleep "$delay"
+            fi
+          done
+          echo "Unit tests failed after 3 attempts."
+          exit 1
 
       - name: Package patched source
         run: |
