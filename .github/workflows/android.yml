@@ -50,6 +50,21 @@ jobs:
           echo "Remaining Foojay references:"
           if grep -n "foojay-resolver-convention" myra-source/settings.gradle.kts; then exit 1; else echo "none"; fi
 
+      - name: Export extracted source for integration review
+        uses: actions/upload-artifact@v4
+        with:
+          name: MYRA-source-review
+          path: |
+            myra-source/app/src/main/java
+            myra-source/app/src/main/res
+            myra-source/app/src/test
+            myra-source/app/build.gradle.kts
+            myra-source/build.gradle.kts
+            myra-source/settings.gradle.kts
+            myra-source/gradle
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Audit existing News and browser implementation
         working-directory: myra-source
         run: |
