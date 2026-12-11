@@ -810,7 +810,7 @@ helper = helper.replace(dispatch_anchor, dispatch_insert, 1)
 
 dollar = chr(36)
 old_msg = """message = "Read-only preset '""" + chr(36) + """{preset.title}' was dispatched to Termux. refresh Security Monitor after it finishes to view captured output and exit code.", """
-new_msg = 'message = "Read-only preset " + preset.title + " sent to Termux. MYRA is waiting for the actual result; refresh Security Monitor after completion.",'
+old_msg = """message = "Read-only preset '""" + chr(36) + """{preset.title}' was dispatched to Termux. refresh Security Monitor after it finishes to view captured output and exit code.","""
 if helper.count(old_msg) != 1: raise SystemExit("Termux dispatch message precondition failed")
 helper = helper.replace(old_msg, new_msg, 1)
 
