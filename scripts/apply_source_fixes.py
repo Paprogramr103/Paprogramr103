@@ -340,8 +340,8 @@ sos_test_file = root / "app/src/test/java/com/myra/assistant/Phase9SosAndConnect
 if not sos_test_file.is_file():
     raise SystemExit(f"Required SOS UI test not found: {sos_test_file}")
 sos_test = sos_test_file.read_text(encoding="utf-8")
-test_import_anchor = "import androidx.compose.ui.test.onNodeWithTag\\n"
-test_import = "import androidx.compose.ui.test.onNodeWithText\\n"
+test_import_anchor = "import androidx.compose.ui.test.onNodeWithTag\n"
+test_import = "import androidx.compose.ui.test.onNodeWithText\n"
 if test_import not in sos_test:
     if sos_test.count(test_import_anchor) != 1:
         raise SystemExit("SOS UI test patch precondition failed for Compose test imports")
