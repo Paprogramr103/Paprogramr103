@@ -988,3 +988,139 @@ test_insert = '''        composeRule.onNodeWithTag("posture_card").assertIsDispl
 if test.count(test_anchor) != 1: raise SystemExit("Hotspot capability UI test precondition failed")
 test_file.write_text(test.replace(test_anchor, test_insert, 1), encoding="utf-8")
 print("Added explicit Android 15 hotspot state/client visibility boundary and a UI regression test.")
+
+
+# Harden Android 14/15 background voice trigger behavior.
+# A recognized phrase must not launch an Activity directly from the background.
+wake_file = root / "app/src/main/java/com/myra/assistant/service/WakeWordService.kt"
+if not wake_file.is_file():
+    raise SystemExit(f"Required WakeWordService not found: {wake_file}")
+wake = wake_file.read_text(encoding="utf-8")
+
+def wake_replace(old, new, label):
+    global wake
+    count = wake.count(old)
+    if count != 1:
+        raise SystemExit(f"{label}: expected exactly one match, found {count}; refusing partial patch")
+    wake = wake.replace(old, new, 1)
+
+wake_replace(
+    "    private var isListeningLoopActive = false\n",
+    "    private var isListeningLoopActive = false\n    private var restartScheduled = false\n    private var retryAttempt = 0\n    private var lastWakeTriggerAt = 0L\n",
+    "Wake service retry state",
+)
+wake_replace(
+    "        return START_STICKY\n",
+    "        // Android 14/15 must not recreate a microphone FGS from a background process restart.\n        // User starts it from the visible app; the boot notification remains user-tapped.\n        return START_NOT_STICKY\n",
+    "Avoid background microphone FGS resurrection",
+)
+wake_replace(
+    "            override fun onReadyForSpeech(params: Bundle?) {}",
+    "            override fun onReadyForSpeech(params: Bundle?) { retryAttempt = 0 }",
+    "Reset retry counter after recognizer becomes ready",
+)
+wake_replace(
+    """                if (isListeningLoopActive) {
+                    val delay = if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1200L else 600L
+                    scheduleRestart(delay)
+                }""",
+    """                if (isListeningLoopActive) {
+                    if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                        _statusNote.value = "Paused: Android denied microphone permission."
+                        stopSelf()
+                    } else {
+                        val delay = when (error) {
+                            SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> 2000L
+                            SpeechRecognizer.ERROR_TOO_MANY_REQUESTS -> 10000L
+                            else -> nextRetryDelay()
+                        }
+                        _statusNote.value = "Speech service interrupted (code $error); retrying in ${delay / 1000}s."
+                        scheduleRestart(delay)
+                    }
+                }""",
+    "SpeechRecognizer error recovery",
+)
+wake_replace(
+    """        runCatching { recognizer.startListening(listenIntent) }
+            .onFailure { scheduleRestart(1500L) }""",
+    """        runCatching { recognizer.startListening(listenIntent) }
+            .onFailure {
+                _statusNote.value = "Speech service could not start (${it.javaClass.simpleName}); retrying."
+                scheduleRestart(nextRetryDelay())
+            }""",
+    "SpeechRecognizer start failure recovery",
+)
+wake_replace(
+    """            if (res.matched) {
+                val detected = res.matchedPhrase ?: "MYRA"
+                _statusNote.value = "Wake phrase detected ('$detected') — activating MYRA."
+                val launch = Intent(this, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    putExtra(EXTRA_WAKE_TRIGGERED, true)
+                    putExtra(EXTRA_WAKE_PHRASE, detected)
+                    res.trailingCommand?.let { putExtra(EXTRA_TRAILING_COMMAND, it) }
+                }
+                startActivity(launch)
+                scheduleRestart(2500L)
+                return true
+            }""",
+    """            if (res.matched) {
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - lastWakeTriggerAt < 12000L) return true
+                lastWakeTriggerAt = now
+                val detected = res.matchedPhrase ?: "MYRA"
+                _statusNote.value = "Wake phrase detected. Tap the MYRA notification to activate."
+                val launch = Intent(this, MainActivity::class.java).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    putExtra(EXTRA_WAKE_TRIGGERED, true)
+                    putExtra(EXTRA_WAKE_PHRASE, detected)
+                    res.trailingCommand?.let { putExtra(EXTRA_TRAILING_COMMAND, it) }
+                }
+                val tap = PendingIntent.getActivity(
+                    this, 2098, launch,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                )
+                val activation = NotificationCompat.Builder(this, CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_myra_notif)
+                    .setContentTitle("MYRA heard you")
+                    .setContentText("Tap to open MYRA and continue your request.")
+                    .setContentIntent(tap)
+                    .setAutoCancel(true)
+                    .setPriority(NotificationCompat.PRIORITY_HIGH)
+                    .build()
+                getSystemService(NotificationManager::class.java).notify(ACTIVATION_NOTIF_ID, activation)
+                runCatching { speechRecognizer?.cancel() }
+                scheduleRestart(2500L)
+                return true
+            }""",
+    "Replace background Activity launch with user-tapped activation notification",
+)
+wake_replace(
+    """    private fun scheduleRestart(delayMs: Long) {
+        if (!isListeningLoopActive) return
+        mainHandler.removeCallbacksAndMessages(null)
+        mainHandler.postDelayed({ initAndStartRecognizer() }, delayMs)
+    }""",
+    """    private fun nextRetryDelay(): Long {
+        retryAttempt = (retryAttempt + 1).coerceAtMost(6)
+        return (1000L shl retryAttempt).coerceAtMost(30000L)
+    }
+
+    private fun scheduleRestart(delayMs: Long) {
+        if (!isListeningLoopActive || restartScheduled) return
+        restartScheduled = true
+        mainHandler.removeCallbacksAndMessages(null)
+        mainHandler.postDelayed({
+            restartScheduled = false
+            initAndStartRecognizer()
+        }, delayMs)
+    }""",
+    "Bounded retry backoff and duplicate restart guard",
+)
+wake_replace(
+    "        const val NOTIF_ID = 2003\n",
+    "        const val NOTIF_ID = 2003\n        const val ACTIVATION_NOTIF_ID = 2004\n",
+    "Wake activation notification ID",
+)
+wake_file.write_text(wake, encoding="utf-8")
+print("Hardened WakeWordService: no background Activity launch, user-tapped wake notification, 12s duplicate-trigger guard, bounded retry/backoff, permission-stop handling, and no sticky microphone-FGS resurrection.")
