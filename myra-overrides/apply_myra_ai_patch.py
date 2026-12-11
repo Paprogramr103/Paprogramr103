@@ -114,4 +114,47 @@ patch_file(
             lower.contains("browser mein") || lower.contains("web par") ||
             lower.contains("web pe")""",
 )
+patch_file(
+    "app/src/main/java/com/myra/assistant/data/db/MyraDaos.kt",
+    """    suspend fun getLastMyraMessage(): ChatEntity?
+""",
+    """    suspend fun getLastMyraMessage(): ChatEntity?
+
+    @Query("SELECT * FROM chat_messages ORDER BY timestamp DESC, id DESC LIMIT :limit")
+    suspend fun getRecentMessages(limit: Int): List<ChatEntity>
+""",
+)
+patch_file(
+    "app/src/main/java/com/myra/assistant/data/repository/MyraRepository.kt",
+    """    val diagnosticLogs: Flow<List<DiagnosticLogEntity>> = logDao.observeLogs()""",
+    """    suspend fun getRecentChatContext(limit: Int = 12): List<ChatMessage> =
+        chatDao.getRecentMessages(limit.coerceIn(1, 30)).asReversed().map {
+            ChatMessage(id = it.id, text = it.text, isUser = it.isUser, timestamp = it.timestamp, source = it.source)
+        }
+
+    val diagnosticLogs: Flow<List<DiagnosticLogEntity>> = logDao.observeLogs()""",
+)
+patch_file(
+    "app/src/main/java/com/myra/assistant/viewmodel/coordinators/AssistantBrainCoordinator.kt",
+    """                if (geminiRest.isConfiguredForRest()) {
+                    val ai = geminiRest.generateText(""",
+    """                val recentContext = myraRepo.getRecentChatContext(limit = 12)
+                    .filterNot { it.isUser && it.text.trim() == fallback.trim() }
+                    .takeLast(8)
+                    .joinToString("\\n") { message ->
+                        (if (message.isUser) "User: " else "MYRA: ") + message.text.take(1200)
+                    }
+                val conversationContext = if (recentContext.isNotBlank()) {
+                    "Recent conversation context (oldest first):\\n$recentContext\\n\\n"
+                } else {
+                    ""
+                }
+                if (geminiRest.isConfiguredForRest()) {
+                    val ai = geminiRest.generateText(""",
+)
+patch_file(
+    "app/src/main/java/com/myra/assistant/viewmodel/coordinators/AssistantBrainCoordinator.kt",
+    """prompt = memContext + "User question: " + fallback,""",
+    """prompt = conversationContext + memContext + "User question: " + fallback,""",
+)
 print("MYRA AI Brain knowledge and Hindi/Hinglish web-routing patch applied.")
