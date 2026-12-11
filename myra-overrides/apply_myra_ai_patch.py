@@ -92,4 +92,26 @@ patch_file(
     @Test
     fun `math data and static code review compute exact results`() {""",
 )
+patch_file(
+    "app/src/main/java/com/myra/assistant/ai/tools/AssistantPlanner.kt",
+    """lower.contains("browser se") || lower.contains("browser par") ||
+                lower.contains("internet par") || lower.contains("online search") ||
+                lower.contains("dhundo") || lower.contains("dhoondo") || lower.contains("khojo") -> {""",
+    """lower.contains("browser se") || lower.contains("browser par") ||
+                lower.contains("browser me") || lower.contains("browser mein") ||
+                lower.contains("internet par") || lower.contains("internet pe") ||
+                lower.contains("web par") || lower.contains("web pe") ||
+                lower.contains("online search") || lower.contains("dhundo") ||
+                lower.contains("dhoondo") || lower.contains("khojo") -> {""",
+)
+patch_file(
+    "app/src/main/java/com/myra/assistant/viewmodel/MainViewModel.kt",
+    """            lower.startsWith("latest news")""",
+    """            lower.startsWith("latest news") || lower.contains("news") ||
+            lower.contains("khabar") || lower.contains("headlines") ||
+            lower.contains("weather") || lower.contains("mausam") ||
+            lower.contains("internet pe") || lower.contains("browser me") ||
+            lower.contains("browser mein") || lower.contains("web par") ||
+            lower.contains("web pe")""",
+)
 print("MYRA AI Brain knowledge and Hindi/Hinglish web-routing patch applied.")
