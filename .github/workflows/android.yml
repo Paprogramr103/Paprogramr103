@@ -59,6 +59,23 @@ jobs:
           echo "=== action enum declarations ==="
           grep -R -n -E "enum class .*Action|sealed.*Action|OPEN_NETHUNTER" app/src/main/java || true
 
+      - name: Patch missing NetHunter advisor action
+        working-directory: myra-source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path("app/src/main/java/com/myra/assistant/viewmodel/coordinators/SecurityCoordinator.kt")
+          source = path.read_text()
+          missing = "            AdvisorActionType.OPEN_PERMISSIONS -> onOpenPermissions()"
+          handler = "            AdvisorActionType.OPEN_NETHUNTER_WIZARD ->\\n                launchNetHunterApp(NetHunterInventoryHelper.PKG_NETHUNTER, \\"Kali NetHunter\\")\\n"
+          if "AdvisorActionType.OPEN_NETHUNTER_WIZARD ->" not in source:
+              if source.count(missing) != 1:
+                  raise SystemExit("Expected unique advisor action insertion point; refusing unsafe patch")
+              source = source.replace(missing, handler + missing, 1)
+              path.write_text(source)
+          PY
+          grep -n -A 1 "OPEN_NETHUNTER_WIZARD ->" app/src/main/java/com/myra/assistant/viewmodel/coordinators/SecurityCoordinator.kt
+
       - name: Generate local debug keystore
         working-directory: myra-source
         run: |
