@@ -369,7 +369,7 @@ def replace_exact(path, old, new, label):
     p.write_text(s.replace(old, new, 1), encoding="utf-8")
 
 replace_exact(Path("app/src/main/java/com/myra/assistant/ai/CommandParser.kt"),
-    "        // 8g-b. IP Address Geo / ASN / Capability Lookup\\n",
+    "        // 8g-b. IP Address Geo / ASN / Capability Lookup\n",
     """        // Current device location is a GPS request, never an implicit GeoIP lookup.
         if (lower.contains("where am i") || lower.contains("my current location") ||
             lower.contains("current location") || lower.contains("meri location") ||
@@ -383,14 +383,14 @@ replace_exact(Path("app/src/main/java/com/myra/assistant/ai/CommandParser.kt"),
         // 8g-b. IP Address Geo / ASN / Capability Lookup
 """, "GPS intent parser")
 replace_exact(Path("app/src/main/java/com/myra/assistant/ai/CommandParser.kt"),
-    '                    lower.contains("trace") || lower.contains("kya") || lower.contains("kahan") ||\\n',
-    '                    lower.contains("trace") ||\\n', "Remove vague IP triggers")
+    '                    lower.contains("trace") || lower.contains("kya") || lower.contains("kahan") ||\n',
+    '                    lower.contains("trace") ||\n', "Remove vague IP triggers")
 replace_exact(Path("app/src/main/java/com/myra/assistant/model/AppCommand.kt"),
-    '        const val IP_LOOKUP = "IP_LOOKUP"\\n',
-    '        const val IP_LOOKUP = "IP_LOOKUP"\\n        const val CURRENT_LOCATION = "CURRENT_LOCATION"\\n',
+    '        const val IP_LOOKUP = "IP_LOOKUP"\n',
+    '        const val IP_LOOKUP = "IP_LOOKUP"\n        const val CURRENT_LOCATION = "CURRENT_LOCATION"\n',
     "GPS command constant")
 replace_exact(Path("app/src/main/java/com/myra/assistant/ai/ToolRegistry.kt"),
-    '        ToolDefinition(\\n            name = "ip_lookup",\\n',
+    '        ToolDefinition(\n            name = "ip_lookup",\n',
     """        ToolDefinition(
             name = "get_current_location",
             description = "Get the phone current GPS location with user-granted foreground location permission. Use for where am I; never substitute public IP GeoIP.",
@@ -400,8 +400,8 @@ replace_exact(Path("app/src/main/java/com/myra/assistant/ai/ToolRegistry.kt"),
             name = "ip_lookup",
 """, "Register GPS tool")
 replace_exact(Path("app/src/main/java/com/myra/assistant/ai/ToolRegistry.kt"),
-    '            "ip_lookup" -> AppCommand(AppCommand.IP_LOOKUP, mapOf("query" to args.optString("query", "self")))\\n',
-    '            "get_current_location" -> AppCommand(AppCommand.CURRENT_LOCATION)\\n            "ip_lookup" -> AppCommand(AppCommand.IP_LOOKUP, mapOf("query" to args.optString("query", "self")))\\n',
+    '            "ip_lookup" -> AppCommand(AppCommand.IP_LOOKUP, mapOf("query" to args.optString("query", "self")))\n',
+    '            "get_current_location" -> AppCommand(AppCommand.CURRENT_LOCATION)\n            "ip_lookup" -> AppCommand(AppCommand.IP_LOOKUP, mapOf("query" to args.optString("query", "self")))\n',
     "Map GPS tool")
 replace_exact(Path("app/src/main/java/com/myra/assistant/ai/ToolRegistry.kt"),
     """description = "Inspect an IPv4/IPv6 address or 'self' for public GeoIP city/region/ISP/ASN, Reverse DNS, and accurate privacy/capability boundaries.",""",
@@ -424,12 +424,12 @@ replace_exact(Path("app/src/main/java/com/myra/assistant/viewmodel/MainViewModel
             }
 """, "Route gallery images to Vision")
 replace_exact(Path("app/src/main/java/com/myra/assistant/system/AndroidToolsExecutor.kt"),
-    "import android.location.Location\\n", "import android.location.Geocoder\\nimport android.location.Location\\n", "Geocoder import")
+    "import android.location.Location\n", "import android.location.Geocoder\nimport android.location.Location\n", "Geocoder import")
 replace_exact(Path("app/src/main/java/com/myra/assistant/system/AndroidToolsExecutor.kt"),
-    "import java.net.URLEncoder\\n", "import java.net.URLEncoder\\nimport java.util.Locale\\n", "Locale import")
+    "import java.net.URLEncoder\n", "import java.net.URLEncoder\nimport java.util.Locale\n", "Locale import")
 replace_exact(Path("app/src/main/java/com/myra/assistant/system/AndroidToolsExecutor.kt"),
-    '            AppCommand.IP_LOOKUP -> executeIpLookup(command.params["query"].orEmpty())\\n',
-    '            AppCommand.CURRENT_LOCATION -> executeCurrentLocation()\\n            AppCommand.IP_LOOKUP -> executeIpLookup(command.params["query"].orEmpty())\\n',
+    '            AppCommand.IP_LOOKUP -> executeIpLookup(command.params["query"].orEmpty())\n',
+    '            AppCommand.CURRENT_LOCATION -> executeCurrentLocation()\n            AppCommand.IP_LOOKUP -> executeIpLookup(command.params["query"].orEmpty())\n',
     "Dispatch GPS command")
 gps = """    @SuppressLint("MissingPermission")
     private suspend fun executeCurrentLocation(): ToolExecutionResult {
@@ -454,7 +454,7 @@ gps = """    @SuppressLint("MissingPermission")
 
 """
 replace_exact(Path("app/src/main/java/com/myra/assistant/system/AndroidToolsExecutor.kt"),
-    "    private suspend fun executeIpLookup(rawQuery: String): ToolExecutionResult {\\n",
-    gps + "    private suspend fun executeIpLookup(rawQuery: String): ToolExecutionResult {\\n",
+    "    private suspend fun executeIpLookup(rawQuery: String): ToolExecutionResult {\n",
+    gps + "    private suspend fun executeIpLookup(rawQuery: String): ToolExecutionResult {\n",
     "Implement permission-checked GPS lookup")
 print("Applied GPS/IP routing and image-to-Vision fixes.")
