@@ -38,8 +38,8 @@ jobs:
 
       - name: Extract MYRA source
         run: |
-          test -s myra.zip
-          unzip -q myra.zip -d myra-source
+          test -s "myra (3).zip"
+          unzip -q "myra (3).zip" -d myra-source
           test -f myra-source/gradlew
           test -f myra-source/gradle/wrapper/gradle-wrapper.jar
           test -f myra-source/app/build.gradle.kts
@@ -48,6 +48,16 @@ jobs:
           sed -i '/org.gradle.toolchains.foojay-resolver-convention/d' myra-source/settings.gradle.kts
           echo "Remaining Foojay references:"
           if grep -n "foojay-resolver-convention" myra-source/settings.gradle.kts; then exit 1; else echo "none"; fi
+
+      - name: Inspect NetHunter action routing
+        working-directory: myra-source
+        run: |
+          echo "=== SecurityCoordinator.kt lines 110-160 ==="
+          sed -n '110,160p' app/src/main/java/com/myra/assistant/viewmodel/coordinators/SecurityCoordinator.kt
+          echo "=== OPEN_NETHUNTER_WIZARD declarations/usages ==="
+          grep -R -n -C 3 "OPEN_NETHUNTER_WIZARD" app/src/main/java || true
+          echo "=== action enum declarations ==="
+          grep -R -n -E "enum class .*Action|sealed.*Action|OPEN_NETHUNTER" app/src/main/java || true
 
       - name: Generate local debug keystore
         working-directory: myra-source
