@@ -64,4 +64,15 @@ patch_file(
             lower.contains("dhoondo") || lower.contains("khojo") ||
             lower.startsWith("latest news")""",
 )
+patch_file(
+    "app/src/main/java/com/myra/assistant/viewmodel/coordinators/SecurityCoordinator.kt",
+    """            AdvisorActionType.RUN_TERMUX_PRESET_TOOLS ->
+                runDefensiveTermuxPreset(DefensiveCliPreset.TOOL_CHECK)
+            AdvisorActionType.OPEN_PERMISSIONS -> onOpenPermissions()""",
+    """            AdvisorActionType.RUN_TERMUX_PRESET_TOOLS ->
+                runDefensiveTermuxPreset(DefensiveCliPreset.TOOL_CHECK)
+            AdvisorActionType.OPEN_NETHUNTER_WIZARD ->
+                launchNetHunterApp(NetHunterInventoryHelper.PKG_NETHUNTER, "Kali NetHunter setup")
+            AdvisorActionType.OPEN_PERMISSIONS -> onOpenPermissions()""",
+)
 print("MYRA AI Brain knowledge and Hindi/Hinglish web-routing patch applied.")
