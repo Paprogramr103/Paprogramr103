@@ -68,19 +68,6 @@ jobs:
             exit 1
           fi
 
-      - name: Generate local debug keystore
-        working-directory: myra-source
-        run: |
-          keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-
-      - name: Build MYRA debug APK
-        working-directory: myra-source
-        run: ./gradlew --no-daemon --stacktrace assembleDebug
-
-      - name: Run unit tests
-        working-directory: myra-source
-        run: ./gradlew --no-daemon testDebugUnitTest
-
       - name: Upload extracted source for AI Brain audit
         uses: actions/upload-artifact@v4
         with:
@@ -93,6 +80,19 @@ jobs:
             myra-source/gradle/libs.versions.toml
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Generate local debug keystore
+        working-directory: myra-source
+        run: |
+          keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
+
+      - name: Build MYRA debug APK
+        working-directory: myra-source
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Run unit tests
+        working-directory: myra-source
+        run: ./gradlew --no-daemon testDebugUnitTest
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
