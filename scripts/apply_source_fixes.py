@@ -306,7 +306,7 @@ dialog_block = """
                 Button(onClick = {
                     showImmediateConfirm = false
                     onTriggerImmediateSos()
-                }) { Text("Confirm immediate SOS") }
+                }) { Text("Yes, trigger SOS now") }
             },
             dismissButton = {
                 OutlinedButton(onClick = { showImmediateConfirm = false }) { Text("Cancel") }
@@ -350,7 +350,7 @@ test_click_anchor = """        composeRule.onNodeWithTag("sos_trigger_now_button
         assertTrue(triggered)
 """
 test_click_replacement = """        composeRule.onNodeWithTag("sos_trigger_now_button").performClick()
-        composeRule.onNodeWithText("Confirm immediate SOS").performClick()
+        composeRule.onNodeWithText("Yes, trigger SOS now").performClick()
         assertTrue(triggered)
 """
 if sos_test.count(test_click_anchor) != 1:
