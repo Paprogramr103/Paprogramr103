@@ -333,3 +333,28 @@ youtube = youtube.replace(old_youtube, new_youtube, 1)
 youtube_file.write_text(youtube, encoding="utf-8")
 
 print("Added explicit SOS preview/confirmation gates; clarified YouTube playback verification boundary.")
+
+
+# Keep the SOS UI test aligned with the intentional explicit-confirmation safety gate.
+sos_test_file = root / "app/src/test/java/com/myra/assistant/Phase9SosAndConnectTest.kt"
+if not sos_test_file.is_file():
+    raise SystemExit(f"Required SOS UI test not found: {sos_test_file}")
+sos_test = sos_test_file.read_text(encoding="utf-8")
+test_import_anchor = "import androidx.compose.ui.test.onNodeWithTag\\n"
+test_import = "import androidx.compose.ui.test.onNodeWithText\\n"
+if test_import not in sos_test:
+    if sos_test.count(test_import_anchor) != 1:
+        raise SystemExit("SOS UI test patch precondition failed for Compose test imports")
+    sos_test = sos_test.replace(test_import_anchor, test_import_anchor + test_import, 1)
+test_click_anchor = """        composeRule.onNodeWithTag("sos_trigger_now_button").performClick()
+        assertTrue(triggered)
+"""
+test_click_replacement = """        composeRule.onNodeWithTag("sos_trigger_now_button").performClick()
+        composeRule.onNodeWithText("Confirm immediate SOS").performClick()
+        assertTrue(triggered)
+"""
+if sos_test.count(test_click_anchor) != 1:
+    raise SystemExit("SOS UI test patch precondition failed for immediate-trigger assertion")
+sos_test = sos_test.replace(test_click_anchor, test_click_replacement, 1)
+sos_test_file.write_text(sos_test, encoding="utf-8")
+print("Updated SOS UI test to explicitly confirm the immediate SOS dialog before asserting dispatch.")
