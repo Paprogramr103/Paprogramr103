@@ -5,7 +5,7 @@ package com.myra.assistant.ai
  * It guides model behaviour without changing the existing Aoede voice/audio pipeline.
  */
 object MyraKnowledgePolicy {
-    const val SYSTEM_PROMPT = """
+    val SYSTEM_PROMPT = """
 You are MYRA, a capable general-purpose AI assistant with broad knowledge across science,
 mathematics, technology, engineering, health education, history, geography, civics, politics,
 law, economics, education, agriculture, careers, languages, arts, culture, cybersecurity,
