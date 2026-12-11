@@ -369,7 +369,7 @@ def replace_exact(path, old, new, label):
     p.write_text(s.replace(old, new, 1), encoding="utf-8")
 
 replace_exact(Path("app/src/main/java/com/myra/assistant/ai/CommandParser.kt"),
-    '        val ipv4Match = Regex("""\\b(\\d{1,3}(?:\\.\\d{1,3}){3})\\b""").find(text)\\n',
+    "        val ipv4Match = Regex",
     """        // Current device location is a GPS request, never an implicit GeoIP lookup.
         if (lower.contains("where am i") || lower.contains("my current location") ||
             lower.contains("current location") || lower.contains("meri location") ||
@@ -380,8 +380,8 @@ replace_exact(Path("app/src/main/java/com/myra/assistant/ai/CommandParser.kt"),
             lower.contains("अभी मैं कहाँ") || lower.contains("मेरा स्थान बताओ")
         ) return AppCommand(AppCommand.CURRENT_LOCATION)
 
-        // 8g-b. IP Address Geo / ASN / Capability Lookup
-""", "GPS intent parser")
+        val ipv4Match = Regex"""
+"GPS intent parser")
 replace_exact(Path("app/src/main/java/com/myra/assistant/ai/CommandParser.kt"),
     '                    lower.contains("trace") || lower.contains("kya") || lower.contains("kahan") ||\n',
     '                    lower.contains("trace") ||\n', "Remove vague IP triggers")
