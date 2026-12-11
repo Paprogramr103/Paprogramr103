@@ -922,3 +922,64 @@ class TermuxCommandResultReceiverTest {
 if test_file.exists(): raise SystemExit("Termux receiver test already exists")
 test_file.write_text(test_source, encoding="utf-8")
 print("Added unique one-shot Termux callbacks, stale-result clearing, explicit pending/failure state, minimum version gate and receiver tests.")
+
+
+# Surface the stock-Android hotspot visibility boundary instead of omitting the feature
+# or pretending a hidden/privileged SoftApCallback is available to an ordinary app.
+screen_file = root / "app/src/main/java/com/myra/assistant/ui/screens/SecurityMonitorScreen.kt"
+screen = screen_file.read_text(encoding="utf-8")
+hotspot_anchor = '''                // 3. Active Network & Interfaces Audit Card
+                item {
+                    LocalNetworkCard(network = state.localNetworkAudit)
+                }
+'''
+hotspot_insert = '''                // Android 15 does not expose tethered Soft AP state/client callbacks to ordinary apps.
+                item {
+                    SectionCard(
+                        title = "ANDROID HOTSPOT VISIBILITY",
+                        icon = Icons.Default.Wifi,
+                        accent = MyraAmber,
+                        modifier = Modifier.testTag("hotspot_capability_card"),
+                    ) {
+                        Text(
+                            text = "Hotspot active-state detection: unavailable to MYRA on standard Android 15 without privileged system permissions.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MyraTextPrimary,
+                        )
+                        Text(
+                            text = "Connected client MAC/IP list: unavailable. Android's tethered Soft AP callback is a system API requiring NETWORK_SETTINGS / OVERRIDE_WIFI_CONFIG; MYRA will not invent client details or use hidden APIs.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MyraTextSecondary,
+                        )
+                        Text(
+                            text = "To verify the current hotspot state, open Android Quick Settings and check Hotspot. Device-specific OEM permissions may change what is exposed.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MyraTextSecondary,
+                        )
+                    }
+                }
+
+                // 3. Active Network & Interfaces Audit Card
+                item {
+                    LocalNetworkCard(network = state.localNetworkAudit)
+                }
+'''
+if screen.count(hotspot_anchor) != 1: raise SystemExit("Hotspot capability card insertion precondition failed")
+screen_file.write_text(screen.replace(hotspot_anchor, hotspot_insert, 1), encoding="utf-8")
+
+test_file = root / "app/src/test/java/com/myra/assistant/Phase8SecurityAndNetHunterTest.kt"
+test = test_file.read_text(encoding="utf-8")
+test_anchor = '''        composeRule.onNodeWithTag("posture_card").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("security_refresh_button").performClick()
+'''
+test_insert = '''        composeRule.onNodeWithTag("posture_card").assertIsDisplayed()
+        composeRule.onNodeWithTag("security_monitor_list")
+            .performScrollToNode(hasTestTag("hotspot_capability_card"))
+        composeRule.onNodeWithTag("hotspot_capability_card").assertIsDisplayed()
+
+        composeRule.onNodeWithTag("security_refresh_button").performClick()
+'''
+if test.count(test_anchor) != 1: raise SystemExit("Hotspot capability UI test precondition failed")
+test_file.write_text(test.replace(test_anchor, test_insert, 1), encoding="utf-8")
+print("Added explicit Android 15 hotspot state/client visibility boundary and a UI regression test.")
