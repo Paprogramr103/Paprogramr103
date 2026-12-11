@@ -28,7 +28,7 @@ target_policy.write_text(policy_source.read_text(encoding="utf-8"), encoding="ut
 replace_once(
     "app/src/main/java/com/myra/assistant/ai/GeminiLiveClient.kt",
     "                Critical rules:\n",
-    "                $" + "{MyraKnowledgePolicy.SYSTEM_PROMPT}\\n                Critical rules:\\n",
+    "                $" + "{MyraKnowledgePolicy.SYSTEM_PROMPT}\n                Critical rules:\n",
 )
 replace_once(
     "app/src/main/java/com/myra/assistant/viewmodel/coordinators/AssistantBrainCoordinator.kt",
