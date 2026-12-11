@@ -104,6 +104,8 @@ if not version_file.is_file():
 versions = version_file.read_text(encoding="utf-8")
 if versions.count('kotlin = "2.4.21"') != 1:
     raise SystemExit("Kotlin version check failed; expected exactly kotlin = 2.4.21; refusing partial patch")
+# Use the published stable Kotlin/Compose plugin version supported by the current toolchain.
+versions = versions.replace('kotlin = "2.4.21"', 'kotlin = "2.5.0"', 1)
 
 # Persist Security Monitor posture checks into the existing diagnostic history.
 coordinator_file = root / "app/src/main/java/com/myra/assistant/viewmodel/coordinators/SecurityCoordinator.kt"
