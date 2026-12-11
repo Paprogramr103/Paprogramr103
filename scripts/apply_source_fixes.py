@@ -358,3 +358,103 @@ if sos_test.count(test_click_anchor) != 1:
 sos_test = sos_test.replace(test_click_anchor, test_click_replacement, 1)
 sos_test_file.write_text(sos_test, encoding="utf-8")
 print("Updated SOS UI test to explicitly confirm the immediate SOS dialog before asserting dispatch.")
+
+# GPS location is distinct from public-IP GeoIP; gallery images go through Vision.
+def replace_exact(path, old, new, label):
+    p = root / path
+    s = p.read_text(encoding="utf-8")
+    n = s.count(old)
+    if n != 1:
+        raise SystemExit(f"{label}: expected exactly one match, found {n}; refusing partial patch")
+    p.write_text(s.replace(old, new, 1), encoding="utf-8")
+
+replace_exact(Path("app/src/main/java/com/myra/assistant/ai/CommandParser.kt"),
+    "        // 8g-b. IP Address Geo / ASN / Capability Lookup\\n",
+    """        // Current device location is a GPS request, never an implicit GeoIP lookup.
+        if (lower.contains("where am i") || lower.contains("my current location") ||
+            lower.contains("current location") || lower.contains("meri location") ||
+            lower.contains("meri jagah") || lower.contains("main kahan hoon") ||
+            lower.contains("mai kahan hu") || lower.contains("main kaha hun") ||
+            lower.contains("मेरी लोकेशन") || lower.contains("मैं कहाँ हूँ") ||
+            lower.contains("मैं कहां हूं") || lower.contains("मेरी जगह") ||
+            lower.contains("अभी मैं कहाँ") || lower.contains("मेरा स्थान बताओ")
+        ) return AppCommand(AppCommand.CURRENT_LOCATION)
+
+        // 8g-b. IP Address Geo / ASN / Capability Lookup
+""", "GPS intent parser")
+replace_exact(Path("app/src/main/java/com/myra/assistant/ai/CommandParser.kt"),
+    '                    lower.contains("trace") || lower.contains("kya") || lower.contains("kahan") ||\\n',
+    '                    lower.contains("trace") ||\\n', "Remove vague IP triggers")
+replace_exact(Path("app/src/main/java/com/myra/assistant/model/AppCommand.kt"),
+    '        const val IP_LOOKUP = "IP_LOOKUP"\\n',
+    '        const val IP_LOOKUP = "IP_LOOKUP"\\n        const val CURRENT_LOCATION = "CURRENT_LOCATION"\\n',
+    "GPS command constant")
+replace_exact(Path("app/src/main/java/com/myra/assistant/ai/ToolRegistry.kt"),
+    '        ToolDefinition(\\n            name = "ip_lookup",\\n',
+    """        ToolDefinition(
+            name = "get_current_location",
+            description = "Get the phone current GPS location with user-granted foreground location permission. Use for where am I; never substitute public IP GeoIP.",
+            commandType = AppCommand.CURRENT_LOCATION,
+        ),
+        ToolDefinition(
+            name = "ip_lookup",
+""", "Register GPS tool")
+replace_exact(Path("app/src/main/java/com/myra/assistant/ai/ToolRegistry.kt"),
+    '            "ip_lookup" -> AppCommand(AppCommand.IP_LOOKUP, mapOf("query" to args.optString("query", "self")))\\n',
+    '            "get_current_location" -> AppCommand(AppCommand.CURRENT_LOCATION)\\n            "ip_lookup" -> AppCommand(AppCommand.IP_LOOKUP, mapOf("query" to args.optString("query", "self")))\\n',
+    "Map GPS tool")
+replace_exact(Path("app/src/main/java/com/myra/assistant/ai/ToolRegistry.kt"),
+    """description = "Inspect an IPv4/IPv6 address or 'self' for public GeoIP city/region/ISP/ASN, Reverse DNS, and accurate privacy/capability boundaries.",""",
+    """description = "Look up an explicitly requested IPv4/IPv6 address or device public IP; approximate public GeoIP only, not phone GPS location.",""",
+    "Clarify IP tool")
+replace_exact(Path("app/src/main/java/com/myra/assistant/viewmodel/MainViewModel.kt"),
+    """            if (kind == PhoneControlExtensions.PICKER_FILES) {
+                brainCoordinator.summarizeDocument(uri)
+            } else if (liveVoice.isConnected()) {
+                liveVoice.sendText("User selected media from device picker: $summary")
+            }
+""",
+    """            if (kind == PhoneControlExtensions.PICKER_FILES) {
+                brainCoordinator.summarizeDocument(uri)
+            } else {
+                brainCoordinator.analyzeImage(
+                    uri,
+                    "इस पेज/तस्वीर को ध्यान से पढ़ो। किताब या दस्तावेज़ का पाठ पढ़कर सरल हिंदी में अर्थ, मुख्य बातें और कठिन शब्द समझाओ। पाठ अस्पष्ट हो तो साफ बताओ।",
+                )
+            }
+""", "Route gallery images to Vision")
+replace_exact(Path("app/src/main/java/com/myra/assistant/system/AndroidToolsExecutor.kt"),
+    "import android.location.Location\\n", "import android.location.Geocoder\\nimport android.location.Location\\n", "Geocoder import")
+replace_exact(Path("app/src/main/java/com/myra/assistant/system/AndroidToolsExecutor.kt"),
+    "import java.net.URLEncoder\\n", "import java.net.URLEncoder\\nimport java.util.Locale\\n", "Locale import")
+replace_exact(Path("app/src/main/java/com/myra/assistant/system/AndroidToolsExecutor.kt"),
+    '            AppCommand.IP_LOOKUP -> executeIpLookup(command.params["query"].orEmpty())\\n',
+    '            AppCommand.CURRENT_LOCATION -> executeCurrentLocation()\\n            AppCommand.IP_LOOKUP -> executeIpLookup(command.params["query"].orEmpty())\\n',
+    "Dispatch GPS command")
+gps = """    @SuppressLint("MissingPermission")
+    private suspend fun executeCurrentLocation(): ToolExecutionResult {
+        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        val coarse = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!fine && !coarse) return ToolExecutionResult(false, "MYRA को फोन की Location permission दें। IP से आपकी GPS जगह नहीं बताई जाएगी।")
+        val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager
+            ?: return ToolExecutionResult(false, "Android Location service उपलब्ध नहीं है।")
+        val enabled = runCatching { lm.isProviderEnabled(LocationManager.GPS_PROVIDER) || lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) }.getOrDefault(false)
+        if (!enabled) return ToolExecutionResult(false, "फोन की Location/GPS बंद है। इसे चालू करके फिर पूछें।")
+        val loc = getBestCurrentLocation() ?: return ToolExecutionResult(false, "अभी GPS location नहीं मिली। खुले स्थान पर दोबारा कोशिश करें।")
+        val address = if (Geocoder.isPresent()) runCatching {
+            @Suppress("DEPRECATION")
+            Geocoder(context, Locale("hi", "IN")).getFromLocation(loc.latitude, loc.longitude, 1)?.firstOrNull()?.getAddressLine(0)
+        }.getOrNull() else null
+        val map = "https://maps.google.com/?q=" + loc.latitude + "," + loc.longitude
+        val acc = if (loc.hasAccuracy()) "लगभग " + loc.accuracy.toInt() + " मीटर" else "अनुमानित"
+        val msg = "फोन GPS लोकेशन मिली (" + acc + ")। " + (address?.let { "पता: " + it + ". " } ?: "") +
+            "निर्देशांक: " + loc.latitude + ", " + loc.longitude + ". नक्शा: " + map
+        return ToolExecutionResult(true, msg)
+    }
+
+"""
+replace_exact(Path("app/src/main/java/com/myra/assistant/system/AndroidToolsExecutor.kt"),
+    "    private suspend fun executeIpLookup(rawQuery: String): ToolExecutionResult {\\n",
+    gps + "    private suspend fun executeIpLookup(rawQuery: String): ToolExecutionResult {\\n",
+    "Implement permission-checked GPS lookup")
+print("Applied GPS/IP routing and image-to-Vision fixes.")
