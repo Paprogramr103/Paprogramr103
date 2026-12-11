@@ -23,7 +23,7 @@ policy.write_text(Path("myra-overrides/MyraKnowledgePolicy.kt").read_text(encodi
 patch_file(
     "app/src/main/java/com/myra/assistant/ai/GeminiLiveClient.kt",
     "                Critical rules:\n",
-    "                \${MyraKnowledgePolicy.SYSTEM_PROMPT}\n                Critical rules:\n",
+    "                ${MyraKnowledgePolicy.SYSTEM_PROMPT}\n                Critical rules:\n",
 )
 
 patch_file(
