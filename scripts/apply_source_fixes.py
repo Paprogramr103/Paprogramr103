@@ -248,9 +248,9 @@ sos_file = root / "app/src/main/java/com/myra/assistant/ui/screens/SosSafetyScre
 if not sos_file.is_file():
     raise SystemExit(f"Required SOS screen not found: {sos_file}")
 sos = sos_file.read_text(encoding="utf-8")
-alert_import = "import androidx.compose.material3.AlertDialog\\n"
+alert_import = "import androidx.compose.material3.AlertDialog\n"
 if alert_import not in sos:
-    anchor = "import androidx.compose.material3.Button\\n"
+    anchor = "import androidx.compose.material3.Button\n"
     if sos.count(anchor) != 1:
         raise SystemExit("SOS confirmation patch precondition failed for imports")
     sos = sos.replace(anchor, alert_import + anchor, 1)
@@ -312,10 +312,10 @@ dialog_block = """
         )
     }
 """
-end_anchor = "    }\\n}"
-if not sos.endswith(end_anchor + "\\n") and not sos.endswith(end_anchor):
+end_anchor = "    }\n}"
+if not sos.endswith(end_anchor + "\n") and not sos.endswith(end_anchor):
     raise SystemExit("SOS confirmation patch precondition failed for function ending")
-sos = sos[:-len(end_anchor)] + "    }\\n" + dialog_block + "}\\n"
+sos = sos[:-len(end_anchor)] + "    }\n" + dialog_block + "}\n"
 sos_file.write_text(sos, encoding="utf-8")
 
 # Be explicit that YouTube search opens results; Android sandboxing cannot verify playback inside YouTube.
