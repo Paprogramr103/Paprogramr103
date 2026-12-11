@@ -9,6 +9,7 @@ on:
       - "myra (3).zip"
       - "myra.zip"
       - ".github/workflows/android.yml"
+      - "myra-overrides/**"
   workflow_dispatch:
 
 permissions:
@@ -67,6 +68,12 @@ jobs:
             echo "::error::Unexpected Foojay resolver reference remains"
             exit 1
           fi
+
+      - name: Apply audited AI Brain and Hindi web-routing improvements
+        run: |
+          python3 myra-overrides/apply_myra_ai_patch.py
+          grep -q 'MyraKnowledgePolicy.SYSTEM_PROMPT' myra-source/app/src/main/java/com/myra/assistant/ai/GeminiLiveClient.kt
+          grep -q 'browser se' myra-source/app/src/main/java/com/myra/assistant/ai/tools/AssistantPlanner.kt
 
       - name: Upload extracted source for AI Brain audit
         uses: actions/upload-artifact@v4
