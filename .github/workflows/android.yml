@@ -10,6 +10,7 @@ on:
       - "myra.zip"
       - ".github/workflows/android.yml"
       - "myra-overrides/**"
+      - "myra-overrides/**"
   workflow_dispatch:
 
 concurrency:
@@ -79,6 +80,11 @@ jobs:
           grep -q 'MyraKnowledgePolicy.SYSTEM_PROMPT' myra-source/app/src/main/java/com/myra/assistant/ai/GeminiLiveClient.kt
           grep -q 'browser se' myra-source/app/src/main/java/com/myra/assistant/ai/tools/AssistantPlanner.kt
 
+      - name: Apply audited MYRA Brain improvements
+        run: |
+          python3 myra-overrides/apply_myra_ai_patch.py
+          python3 -m py_compile myra-overrides/apply_myra_ai_patch.py
+
       - name: Upload extracted source for AI Brain audit
         uses: actions/upload-artifact@v4
         with:
@@ -89,6 +95,7 @@ jobs:
             myra-source/settings.gradle.kts
             myra-source/build.gradle.kts
             myra-source/gradle/libs.versions.toml
+            myra-source/app/src/main/java/com/myra/assistant/ai/MyraKnowledgePolicy.kt
           if-no-files-found: warn
           retention-days: 7
 
