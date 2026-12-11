@@ -2,9 +2,16 @@ name: MYRA Android Build
 
 on:
   push:
+    branches: [main, myra/verified-fixes-2026-12-10]
+    paths:
+      - "myra.zip"
+      - "scripts/**"
+      - ".github/workflows/android.yml"
+  pull_request:
     branches: [main]
     paths:
       - "myra.zip"
+      - "scripts/**"
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
@@ -44,6 +51,9 @@ jobs:
           echo "Remaining Foojay references:"
           if grep -n "foojay-resolver-convention" myra-source/settings.gradle.kts; then exit 1; else echo "none"; fi
 
+      - name: Apply audited source fixes
+        run: python3 scripts/apply_source_fixes.py myra-source
+
       - name: Generate local debug keystore
         working-directory: myra-source
         run: |
@@ -51,16 +61,62 @@ jobs:
 
       - name: Build MYRA debug APK
         working-directory: myra-source
-        run: ./gradlew --no-daemon --stacktrace assembleDebug
+        run: |
+          # Retry transient Maven/Plugin Portal failures; a failed compile still fails all attempts.
+          for attempt in 1 2 3; do
+            echo "APK build attempt $attempt of 3"
+            if ./gradlew --no-daemon --stacktrace assembleDebug; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 30))
+              echo "Build failed; retrying after ${delay}s."
+              sleep "$delay"
+            fi
+          done
+          echo "APK build failed after 3 attempts."
+          exit 1
 
       - name: Run unit tests
         working-directory: myra-source
-        run: ./gradlew --no-daemon testDebugUnitTest
+        env:
+          # Robolectric downloads Android framework artifacts at test runtime.
+          JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://repo1.maven.org/maven2
+        run: |
+          # Unit-test task configuration is not compatible with this project's Gradle
+          # configuration-cache serialization. Disable the cache for this task and
+          # retry transient Maven Central 429/rate-limit responses.
+          for attempt in 1 2 3; do
+            echo "Unit test attempt $attempt of 3"
+            if ./gradlew --no-daemon --no-configuration-cache testDebugUnitTest; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              delay=$((attempt * 30))
+              echo "Unit tests failed; waiting ${delay}s before retry."
+              sleep "$delay"
+            fi
+          done
+          echo "Unit tests failed after 3 attempts."
+          exit 1
+
+      - name: Package patched source
+        run: |
+          cd myra-source
+          zip -qr "$GITHUB_WORKSPACE/MYRA-fixed-source.zip" . -x ".gradle/*" "app/build/*" "debug.keystore"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
           name: MYRA-debug-apk
           path: myra-source/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Upload patched source ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: MYRA-fixed-source
+          path: MYRA-fixed-source.zip
           if-no-files-found: error
           retention-days: 14
