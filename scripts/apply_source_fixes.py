@@ -639,6 +639,7 @@ replacement = '''    val lastTermuxExitCode: Int? = null,
 )'''
 if model.count(anchor) != 1: raise SystemExit("Termux lifecycle model precondition failed")
 model = model.replace(anchor, replacement, 1)
+model_file.write_text(model, encoding="utf-8")
 
 receiver_file = root / "app/src/main/java/com/myra/assistant/security/TermuxCommandResultReceiver.kt"
 receiver = """package com.myra.assistant.security
