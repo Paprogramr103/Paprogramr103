@@ -369,7 +369,7 @@ def replace_exact(path, old, new, label):
     p.write_text(s.replace(old, new, 1), encoding="utf-8")
 
 replace_exact(Path("app/src/main/java/com/myra/assistant/ai/CommandParser.kt"),
-    "        // 8g-b. IP Address Geo / ASN / Capability Lookup\n",
+    '        val ipv4Match = Regex("""\\b(\\d{1,3}(?:\\.\\d{1,3}){3})\\b""").find(text)\\n',
     """        // Current device location is a GPS request, never an implicit GeoIP lookup.
         if (lower.contains("where am i") || lower.contains("my current location") ||
             lower.contains("current location") || lower.contains("meri location") ||
