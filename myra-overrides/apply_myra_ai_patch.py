@@ -1,0 +1,67 @@
+#!/usr/bin/env python3
+from pathlib import Path
+
+ROOT = Path("myra-source")
+
+def patch_file(relative, old, new):
+    path = ROOT / relative
+    if not path.is_file():
+        raise SystemExit(f"Required MYRA source file missing: {relative}")
+    source = path.read_text(encoding="utf-8")
+    if new in source:
+        print(f"Already patched: {relative}")
+        return
+    if old not in source:
+        raise SystemExit(f"Expected source block not found in {relative}; refusing unsafe patch")
+    path.write_text(source.replace(old, new, 1), encoding="utf-8")
+    print(f"Patched: {relative}")
+
+policy = ROOT / "app/src/main/java/com/myra/assistant/ai/MyraKnowledgePolicy.kt"
+policy.parent.mkdir(parents=True, exist_ok=True)
+policy.write_text(Path("myra-overrides/MyraKnowledgePolicy.kt").read_text(encoding="utf-8"), encoding="utf-8")
+
+patch_file(
+    "app/src/main/java/com/myra/assistant/ai/GeminiLiveClient.kt",
+    "                Critical rules:\\n",
+    "                ${MyraKnowledgePolicy.SYSTEM_PROMPT}\\n                Critical rules:\\n",
+)
+
+patch_file(
+    "app/src/main/java/com/myra/assistant/viewmodel/coordinators/AssistantBrainCoordinator.kt",
+    "import com.myra.assistant.ai.tools.AssistantPlanner\\n",
+    "import com.myra.assistant.ai.MyraKnowledgePolicy\\nimport com.myra.assistant.ai.tools.AssistantPlanner\\n",
+)
+patch_file(
+    "app/src/main/java/com/myra/assistant/viewmodel/coordinators/AssistantBrainCoordinator.kt",
+    "                    val ai = geminiRest.generateText(memContext + fallback)",
+    "                    val ai = geminiRest.generateText(\\n                        prompt = memContext + \"User question: \" + fallback,\\n                        systemHint = MyraKnowledgePolicy.SYSTEM_PROMPT,\\n                    )",
+)
+patch_file(
+    "app/src/main/java/com/myra/assistant/ai/tools/AssistantPlanner.kt",
+    'lower.startsWith("search ") || lower.contains("google ") || lower.contains("web search") -> {',
+    'lower.startsWith("search ") || lower.contains("google ") || lower.contains("web search") ||\\n                lower.contains("browser se") || lower.contains("browser par") ||\\n                lower.contains("internet par") || lower.contains("online search") ||\\n                lower.contains("dhundo") || lower.contains("dhoondo") || lower.contains("khojo") -> {',
+)
+patch_file(
+    "app/src/main/java/com/myra/assistant/ai/tools/AssistantPlanner.kt",
+    'Regex("""(?i)\\\\b(web\\\\s+search|search|google|for|karo)\\\\b""")',
+    'Regex("""(?i)\\\\b(web\\\\s+search|search|google|browser|internet|online|par|se|for|karo|dhundo|dhoondo|khojo)\\\\b""")',
+)
+patch_file(
+    "app/src/main/java/com/myra/assistant/viewmodel/MainViewModel.kt",
+    """return lower.startsWith("weather ") || lower.startsWith("mausam ") ||
+            lower.startsWith("news ") || lower.startsWith("search ") ||
+            lower.startsWith("research ") || lower.startsWith("calc ") ||
+            lower.startsWith("stats ") || lower.startsWith("yaad rakho") ||
+            lower.startsWith("remember ")""",
+    """return lower.startsWith("weather ") || lower.startsWith("mausam ") ||
+            lower.startsWith("news ") || lower.startsWith("khabar ") ||
+            lower.startsWith("search ") || lower.startsWith("google ") ||
+            lower.startsWith("research ") || lower.startsWith("calc ") ||
+            lower.startsWith("stats ") || lower.startsWith("yaad rakho") ||
+            lower.startsWith("remember ") || lower.contains("browser se") ||
+            lower.contains("browser par") || lower.contains("internet par") ||
+            lower.contains("online search") || lower.contains("dhundo") ||
+            lower.contains("dhoondo") || lower.contains("khojo") ||
+            lower.startsWith("latest news")""",
+)
+print("MYRA AI Brain knowledge and Hindi/Hinglish web-routing patch applied.")
