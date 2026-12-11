@@ -4,7 +4,12 @@ on:
   push:
     branches: [main]
     paths:
-      - "myra.zip"
+      - "myra (3).zip"
+      - ".github/workflows/android.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "myra (3).zip"
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
@@ -33,8 +38,8 @@ jobs:
 
       - name: Extract MYRA source
         run: |
-          test -s myra.zip
-          unzip -q myra.zip -d myra-source
+          test -s "myra (3).zip"
+          unzip -q "myra (3).zip" -d myra-source
           test -f myra-source/gradlew
           test -f myra-source/gradle/wrapper/gradle-wrapper.jar
           test -f myra-source/app/build.gradle.kts
