@@ -75,4 +75,21 @@ patch_file(
                 launchNetHunterApp(NetHunterInventoryHelper.PKG_NETHUNTER, "Kali NetHunter setup")
             AdvisorActionType.OPEN_PERMISSIONS -> onOpenPermissions()""",
 )
+patch_file(
+    "app/src/test/java/com/myra/assistant/Phase4ToolsAndMemoryTest.kt",
+    """    @Test
+    fun `math data and static code review compute exact results`() {""",
+    """    @Test
+    fun `Hindi browser search phrases route to live web search`() {
+        val browser = AssistantPlanner.decompose("browser se Bharat ka latest budget dhundo").single()
+        assertEquals(PlannedTaskKind.WEB_SEARCH, browser.kind)
+        assertTrue(browser.argument.contains("Bharat", ignoreCase = true))
+
+        val internet = AssistantPlanner.decompose("internet par climate change research karo").single()
+        assertEquals(PlannedTaskKind.WEB_SEARCH, internet.kind)
+    }
+
+    @Test
+    fun `math data and static code review compute exact results`() {""",
+)
 print("MYRA AI Brain knowledge and Hindi/Hinglish web-routing patch applied.")
