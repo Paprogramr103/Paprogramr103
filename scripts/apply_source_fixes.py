@@ -624,3 +624,301 @@ advisor_file.write_text(advisor,encoding="utf-8")
 screen_file.write_text(screen,encoding="utf-8")
 manifest_file.write_text(manifest,encoding="utf-8")
 print("Added Termux completion callback/output/exit-code UI, non-interactive allowlisted presets, strict Kali chroot validation and honest readiness labels.")
+
+
+# Termux callback lifecycle hardening: unique one-shot PendingIntents, no stale result,
+# explicit pending state, internal Termux error code, and minimum callback API version.
+model_file = root / "app/src/main/java/com/myra/assistant/model/SecurityModels.kt"
+model = model_file.read_text(encoding="utf-8")
+anchor = '    val lastTermuxExitCode: Int? = null,\n)'
+replacement = '''    val lastTermuxExitCode: Int? = null,
+    val lastTermuxCommandId: String? = null,
+    val lastTermuxPending: Boolean = false,
+    val lastTermuxInternalErrorCode: Int? = null,
+    val lastTermuxRunAt: Long? = null,
+)'''
+if model.count(anchor) != 1: raise SystemExit("Termux lifecycle model precondition failed")
+model = model.replace(anchor, replacement, 1)
+
+receiver_file = root / "app/src/main/java/com/myra/assistant/security/TermuxCommandResultReceiver.kt"
+receiver = """package com.myra.assistant.security
+
+import android.app.Activity
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+
+class TermuxCommandResultReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        val result = intent.getBundleExtra(RESULT_BUNDLE)
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val editor = prefs.edit()
+            .putBoolean(KEY_PENDING, false)
+            .putLong(KEY_COMPLETED_AT, System.currentTimeMillis())
+            .putString(KEY_COMMAND_ID, intent.getStringExtra(EXTRA_COMMAND_ID) ?: prefs.getString(KEY_COMMAND_ID, null))
+        if (result == null) {
+            editor.putString(KEY_STDERR, "Termux did not return a result bundle.")
+                .putString(KEY_INTERNAL_ERROR, "Missing Termux result bundle")
+                .putInt(KEY_INTERNAL_ERROR_CODE, Activity.RESULT_CANCELED)
+                .putInt(KEY_EXIT_CODE, -1)
+        } else {
+            editor.putString(KEY_STDOUT, result.getString(RESULT_STDOUT).orEmpty().take(MAX_OUTPUT_CHARS))
+                .putString(KEY_STDERR, result.getString(RESULT_STDERR).orEmpty().take(MAX_OUTPUT_CHARS))
+                .putString(KEY_INTERNAL_ERROR, result.getString(RESULT_ERRMSG).orEmpty().take(3000))
+                .putInt(KEY_INTERNAL_ERROR_CODE, result.getInt(RESULT_ERR, Activity.RESULT_OK))
+                .putInt(KEY_EXIT_CODE, result.getInt(RESULT_EXIT_CODE, -1))
+        }
+        editor.apply()
+    }
+
+    companion object {
+        const val PREFS = "myra_termux_results"
+        const val RESULT_BUNDLE = "result"
+        const val RESULT_STDOUT = "stdout"
+        const val RESULT_STDERR = "stderr"
+        const val RESULT_EXIT_CODE = "exitCode"
+        const val RESULT_ERR = "err"
+        const val RESULT_ERRMSG = "errmsg"
+        const val EXTRA_COMMAND_ID = "myra.termux.command_id"
+        const val KEY_COMMAND_ID = "command_id"
+        const val KEY_PENDING = "pending"
+        const val KEY_STDOUT = "stdout"
+        const val KEY_STDERR = "stderr"
+        const val KEY_INTERNAL_ERROR = "internal_error"
+        const val KEY_INTERNAL_ERROR_CODE = "internal_error_code"
+        const val KEY_EXIT_CODE = "exit_code"
+        const val KEY_STARTED_AT = "started_at"
+        const val KEY_COMPLETED_AT = "completed_at"
+        const val MAX_OUTPUT_CHARS = 6000
+    }
+}
+"""
+receiver_file.write_text(receiver, encoding="utf-8")
+
+helper_file = root / "app/src/main/java/com/myra/assistant/security/NetHunterInventoryHelper.kt"
+helper = helper_file.read_text(encoding="utf-8")
+if helper.count("import android.app.PendingIntent\n") != 1: raise SystemExit("Termux callback import precondition failed")
+helper = helper.replace("import android.app.PendingIntent\n", "import android.app.PendingIntent\nimport android.os.SystemClock\nimport java.util.concurrent.atomic.AtomicInteger\n", 1)
+
+version_anchor = '''        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+            context.checkSelfPermission(PERMISSION_TERMUX_RUN_COMMAND) != PackageManager.PERMISSION_GRANTED
+'''
+version_insert = '''        if (!supportsTermuxResultCallback(termuxStatus.versionName)) {
+            return ToolExecutionResult(
+                success = false,
+                message = "Termux version " + (termuxStatus.versionName ?: "unknown") + " is too old or cannot be verified. MYRA needs Termux 0.109 or newer for command-result callbacks; update Termux first.",
+            )
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
+            context.checkSelfPermission(PERMISSION_TERMUX_RUN_COMMAND) != PackageManager.PERMISSION_GRANTED
+'''
+if helper.count(version_anchor) != 1: raise SystemExit("Termux minimum-version precondition failed")
+helper = helper.replace(version_anchor, version_insert, 1)
+
+old_callback = '''            val callback = PendingIntent.getBroadcast(
+                context, 4100 + preset.ordinal,
+                Intent(context, TermuxCommandResultReceiver::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or
+                    (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0),
+            )
+'''
+new_callback = '''            val callbackIntent = Intent(context, TermuxCommandResultReceiver::class.java)
+                .putExtra(TermuxCommandResultReceiver.EXTRA_COMMAND_ID, preset.id)
+            val callback = PendingIntent.getBroadcast(
+                context,
+                NEXT_CALLBACK_REQUEST_CODE.incrementAndGet(),
+                callbackIntent,
+                PendingIntent.FLAG_ONE_SHOT or
+                    (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0),
+            )
+'''
+if helper.count(old_callback) != 1: raise SystemExit("Termux unique callback precondition failed")
+helper = helper.replace(old_callback, new_callback, 1)
+
+old_inventory = '''        val resultPrefs = context.getSharedPreferences(TermuxCommandResultReceiver.PREFS, Context.MODE_PRIVATE)
+        val output = resultPrefs.getString(TermuxCommandResultReceiver.OUT, null)
+        val error = listOf(resultPrefs.getString(TermuxCommandResultReceiver.ERR, null), resultPrefs.getString(TermuxCommandResultReceiver.INTERNAL_ERR, null))
+            .filterNotNull().filter { it.isNotBlank() }.joinToString("\\n").ifBlank { null }
+'''
+new_inventory = '''        val resultPrefs = context.getSharedPreferences(TermuxCommandResultReceiver.PREFS, Context.MODE_PRIVATE)
+        val output = resultPrefs.getString(TermuxCommandResultReceiver.KEY_STDOUT, null)
+        val error = listOf(
+            resultPrefs.getString(TermuxCommandResultReceiver.KEY_STDERR, null),
+            resultPrefs.getString(TermuxCommandResultReceiver.KEY_INTERNAL_ERROR, null),
+        ).filterNotNull().filter { it.isNotBlank() }.joinToString("\\n").ifBlank { null }
+'''
+if helper.count(old_inventory) != 1: raise SystemExit("Termux result read migration precondition failed")
+helper = helper.replace(old_inventory, new_inventory, 1)
+
+old_fields = '''            lastTermuxOutput = output,
+            lastTermuxError = error,
+            lastTermuxExitCode = if (resultPrefs.contains(TermuxCommandResultReceiver.EXIT)) resultPrefs.getInt(TermuxCommandResultReceiver.EXIT, -1) else null,
+'''
+new_fields = '''            lastTermuxOutput = output,
+            lastTermuxError = error,
+            lastTermuxExitCode = if (resultPrefs.contains(TermuxCommandResultReceiver.KEY_EXIT_CODE)) resultPrefs.getInt(TermuxCommandResultReceiver.KEY_EXIT_CODE, -1) else null,
+            lastTermuxCommandId = resultPrefs.getString(TermuxCommandResultReceiver.KEY_COMMAND_ID, null),
+            lastTermuxPending = resultPrefs.getBoolean(TermuxCommandResultReceiver.KEY_PENDING, false),
+            lastTermuxInternalErrorCode = if (resultPrefs.contains(TermuxCommandResultReceiver.KEY_INTERNAL_ERROR_CODE)) resultPrefs.getInt(TermuxCommandResultReceiver.KEY_INTERNAL_ERROR_CODE, -2) else null,
+            lastTermuxRunAt = resultPrefs.getLong(TermuxCommandResultReceiver.KEY_COMPLETED_AT, 0L).takeIf { it > 0L }
+                ?: resultPrefs.getLong(TermuxCommandResultReceiver.KEY_STARTED_AT, 0L).takeIf { it > 0L },
+'''
+if helper.count(old_fields) != 1: raise SystemExit("Termux result model mapping precondition failed")
+helper = helper.replace(old_fields, new_fields, 1)
+
+version_method_anchor = '''    private fun queryPackageStatus(packageName: String, label: String): NetHunterPackageStatus {
+'''
+version_method = '''    private fun supportsTermuxResultCallback(versionName: String?): Boolean {
+        val parts = versionName?.split(".")?.mapNotNull { it.toIntOrNull() } ?: return false
+        if (parts.size < 2) return false
+        val major = parts[0]
+        val minor = parts[1]
+        return major > 0 || (major == 0 && minor >= 109)
+    }
+
+'''
+if helper.count(version_method_anchor) != 1: raise SystemExit("Termux version helper precondition failed")
+helper = helper.replace(version_method_anchor, version_method + version_method_anchor, 1)
+atomic_anchor = '''        const val EXTRA_TERMUX_PENDING_INTENT = "com.termux.RUN_COMMAND_PENDING_INTENT"
+'''
+if helper.count(atomic_anchor) != 1: raise SystemExit("Termux request-code counter precondition failed")
+helper = helper.replace(atomic_anchor, atomic_anchor + '''        private val NEXT_CALLBACK_REQUEST_CODE = AtomicInteger(SystemClock.elapsedRealtime().toInt())
+''', 1)
+
+dispatch_anchor = '''        return runCatching {
+            // Termux owns its command service and manages its own foreground session.
+'''
+dispatch_insert = '''        val resultPrefs = context.getSharedPreferences(TermuxCommandResultReceiver.PREFS, Context.MODE_PRIVATE)
+        resultPrefs.edit()
+            .putString(TermuxCommandResultReceiver.KEY_COMMAND_ID, preset.id)
+            .putBoolean(TermuxCommandResultReceiver.KEY_PENDING, true)
+            .putLong(TermuxCommandResultReceiver.KEY_STARTED_AT, System.currentTimeMillis())
+            .remove(TermuxCommandResultReceiver.KEY_STDOUT)
+            .remove(TermuxCommandResultReceiver.KEY_STDERR)
+            .remove(TermuxCommandResultReceiver.KEY_INTERNAL_ERROR)
+            .remove(TermuxCommandResultReceiver.KEY_INTERNAL_ERROR_CODE)
+            .remove(TermuxCommandResultReceiver.KEY_EXIT_CODE)
+            .remove(TermuxCommandResultReceiver.KEY_COMPLETED_AT)
+            .apply()
+
+        return runCatching {
+            // Termux owns its command service and manages its own foreground session.
+'''
+if helper.count(dispatch_anchor) != 1: raise SystemExit("Termux pending-state insertion precondition failed")
+helper = helper.replace(dispatch_anchor, dispatch_insert, 1)
+
+dollar = chr(36)
+old_msg = 'message = "Read-only preset \\' + dollar + '{preset.title}\\' was dispatched to Termux. refresh Security Monitor after it finishes to view captured output and exit code.",'
+new_msg = 'message = "Read-only preset " + preset.title + " sent to Termux. MYRA is waiting for the actual result; refresh Security Monitor after completion.",'
+if helper.count(old_msg) != 1: raise SystemExit("Termux dispatch message precondition failed")
+helper = helper.replace(old_msg, new_msg, 1)
+
+old_fail = '            ToolExecutionResult(false, hint)\n'
+new_fail = '''            resultPrefs.edit()
+                .putBoolean(TermuxCommandResultReceiver.KEY_PENDING, false)
+                .putString(TermuxCommandResultReceiver.KEY_INTERNAL_ERROR, hint)
+                .putInt(TermuxCommandResultReceiver.KEY_INTERNAL_ERROR_CODE, -2)
+                .apply()
+            ToolExecutionResult(false, hint)
+'''
+if helper.count(old_fail) != 1: raise SystemExit("Termux dispatch failure state precondition failed")
+helper = helper.replace(old_fail, new_fail, 1)
+helper_file.write_text(helper, encoding="utf-8")
+
+screen_file = root / "app/src/main/java/com/myra/assistant/ui/screens/SecurityMonitorScreen.kt"
+screen = screen_file.read_text(encoding="utf-8")
+old_ui = '''        inventory.lastTermuxExitCode?.let { code ->
+            HorizontalDivider(color = MyraBorderSubtle)
+            Text(
+                text = if (code == 0) "LAST TERMUX COMMAND: COMPLETED (exit 0)" else "LAST TERMUX COMMAND: FAILED (exit " + code + ")",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (code == 0) MyraGreen else MyraRed,
+            )
+            inventory.lastTermuxOutput?.takeIf { it.isNotBlank() }?.let {
+                Text(it.take(4000), style = MaterialTheme.typography.bodySmall, color = MyraTextSecondary, fontFamily = FontFamily.Monospace)
+            }
+            inventory.lastTermuxError?.takeIf { it.isNotBlank() }?.let {
+                Text(it.take(2000), style = MaterialTheme.typography.bodySmall, color = MyraRed, fontFamily = FontFamily.Monospace)
+            }
+        }
+'''
+new_ui = '''        if (inventory.lastTermuxCommandId != null) {
+            HorizontalDivider(color = MyraBorderSubtle)
+            val internalOk = inventory.lastTermuxInternalErrorCode == null || inventory.lastTermuxInternalErrorCode == -1
+            val exitCode = inventory.lastTermuxExitCode
+            val statusText = when {
+                inventory.lastTermuxPending -> "TERMUX COMMAND RUNNING / WAITING FOR RESULT"
+                exitCode == null -> "TERMUX COMMAND DID NOT RETURN AN EXIT CODE"
+                internalOk && exitCode == 0 -> "TERMUX COMMAND COMPLETED (exit 0)"
+                else -> "TERMUX COMMAND FAILED (exit " + exitCode + ")"
+            }
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.labelSmall,
+                color = if (inventory.lastTermuxPending) MyraAmber else if (internalOk && exitCode == 0) MyraGreen else MyraRed,
+            )
+            Text("Preset: " + inventory.lastTermuxCommandId, style = MaterialTheme.typography.labelSmall, color = MyraTextSecondary)
+            inventory.lastTermuxOutput?.takeIf { it.isNotBlank() }?.let {
+                Text(it.take(4000), style = MaterialTheme.typography.bodySmall, color = MyraTextSecondary, fontFamily = FontFamily.Monospace)
+            }
+            inventory.lastTermuxError?.takeIf { it.isNotBlank() }?.let {
+                Text(it.take(2000), style = MaterialTheme.typography.bodySmall, color = MyraRed, fontFamily = FontFamily.Monospace)
+            }
+        }
+'''
+if screen.count(old_ui) != 1: raise SystemExit("Termux lifecycle UI precondition failed")
+screen = screen.replace(old_ui, new_ui, 1)
+screen_file.write_text(screen, encoding="utf-8")
+
+test_file = root / "app/src/test/java/com/myra/assistant/TermuxCommandResultReceiverTest.kt"
+test_source = """package com.myra.assistant
+
+import android.app.Activity
+import android.os.Bundle
+import android.content.Intent
+import androidx.test.core.app.ApplicationProvider
+import com.myra.assistant.security.TermuxCommandResultReceiver
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class TermuxCommandResultReceiverTest {
+    @Test
+    fun storesTermuxStdoutStderrExitAndInternalResult() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = context.getSharedPreferences(TermuxCommandResultReceiver.PREFS, android.content.Context.MODE_PRIVATE)
+        prefs.edit().clear().putBoolean(TermuxCommandResultReceiver.KEY_PENDING, true).commit()
+        val result = Bundle().apply {
+            putString(TermuxCommandResultReceiver.RESULT_STDOUT, "interfaces listed")
+            putString(TermuxCommandResultReceiver.RESULT_STDERR, "")
+            putInt(TermuxCommandResultReceiver.RESULT_EXIT_CODE, 0)
+            putInt(TermuxCommandResultReceiver.RESULT_ERR, Activity.RESULT_OK)
+            putString(TermuxCommandResultReceiver.RESULT_ERRMSG, "")
+        }
+        val intent = Intent(context, TermuxCommandResultReceiver::class.java)
+            .putExtra(TermuxCommandResultReceiver.RESULT_BUNDLE, result)
+            .putExtra(TermuxCommandResultReceiver.EXTRA_COMMAND_ID, "net_ifaces")
+        TermuxCommandResultReceiver().onReceive(context, intent)
+        assertEquals("interfaces listed", prefs.getString(TermuxCommandResultReceiver.KEY_STDOUT, null))
+        assertEquals(0, prefs.getInt(TermuxCommandResultReceiver.KEY_EXIT_CODE, -1))
+        assertEquals(Activity.RESULT_OK, prefs.getInt(TermuxCommandResultReceiver.KEY_INTERNAL_ERROR_CODE, 0))
+        assertEquals("net_ifaces", prefs.getString(TermuxCommandResultReceiver.KEY_COMMAND_ID, null))
+        assertFalse(prefs.getBoolean(TermuxCommandResultReceiver.KEY_PENDING, true))
+    }
+
+    @Test
+    fun missingTermuxResultBundleIsRecordedAsFailure() {
+        val context = ApplicationProvider.getApplicationContext<android.content.Context>()
+        val prefs = context.getSharedPreferences(TermuxCommandResultReceiver.PREFS, android.content.Context.MODE_PRIVATE)
+        val intent = Intent(context, TermuxCommandResultReceiver::class.java)
+        TermuxCommandResultReceiver().onReceive(context, intent)
+        assertFalse(prefs.getBoolean(TermuxCommandResultReceiver.KEY_PENDING, true))
+        assertTrue(prefs.getString(TermuxCommandResultReceiver.KEY_INTERNAL_ERROR, "").orEmpty().isNotBlank())
+    }
+}
+"""
+if test_file.exists(): raise SystemExit("Termux receiver test already exists")
+test_file.write_text(test_source, encoding="utf-8")
+print("Added unique one-shot Termux callbacks, stale-result clearing, explicit pending/failure state, minimum version gate and receiver tests.")
