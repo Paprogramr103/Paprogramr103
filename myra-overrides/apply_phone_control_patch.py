@@ -27,7 +27,7 @@ patch('app/src/main/java/com/myra/assistant/system/PhoneControlExtensions.kt',
             "display", "screen", "brightness", "display_settings" -> android.provider.Settings.ACTION_DISPLAY_SETTINGS
             "sound", "audio", "volume", "sound_settings" -> android.provider.Settings.ACTION_SOUND_SETTINGS
             "apps", "applications", "app_settings" -> android.provider.Settings.ACTION_APPLICATION_SETTINGS
-            "notifications", "notification" -> android.provider.Settings.ACTION_NOTIFICATION_SETTINGS
+            "notifications", "notification" -> "android.settings.APP_NOTIFICATION_SETTINGS"
             "location", "gps" -> android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS
             "security", "lock", "screen_lock" -> android.provider.Settings.ACTION_SECURITY_SETTINGS
             "privacy" -> android.provider.Settings.ACTION_PRIVACY_SETTINGS
