@@ -1,4 +1,4 @@
-name: MYRA Android Build # rebuild after notification settings compatibility fix
+name: MYRA Android Build # rebuild after notification compatibility and Maven mirror fallback
 
 on:
   push:
