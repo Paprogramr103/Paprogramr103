@@ -74,6 +74,7 @@ json_keys = {
     '"speech_config"': '"speechConfig"',
     '"voice_config"': '"voiceConfig"',
     '"voice_name"': '"voiceName"',
+    '"prebuilt_voice_config"': '"prebuiltVoiceConfig"',
     '"function_declarations"': '"functionDeclarations"',
     '"output_audio_transcription"': '"outputAudioTranscription"',
     '"input_audio_transcription"': '"inputAudioTranscription"',
@@ -101,6 +102,19 @@ required_wire_keys = (
 missing = [key for key in required_wire_keys if key not in live_text]
 if missing:
     raise SystemExit("Gemini Live JSON key migration incomplete: " + ", ".join(missing))
+
+# Keep the regression test aligned with the actual Gemini Live wire schema.
+test_path = ROOT / "app/src/test/java/com/myra/assistant/CompanionNetworkAndSecurityTest.kt"
+test_text = test_path.read_text(encoding="utf-8")
+for old_key, new_key in {
+    '"generation_config"': '"generationConfig"',
+    '"speech_config"': '"speechConfig"',
+    '"voice_config"': '"voiceConfig"',
+    '"prebuilt_voice_config"': '"prebuiltVoiceConfig"',
+    '"voice_name"': '"voiceName"',
+}.items():
+    test_text = test_text.replace(old_key, new_key)
+test_path.write_text(test_text, encoding="utf-8")
 
 print("Gemini Live JSON wire keys migrated to camelCase; PCM input uses realtimeInput.audio.")
 
