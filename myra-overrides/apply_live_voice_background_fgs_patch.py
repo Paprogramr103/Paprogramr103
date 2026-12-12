@@ -181,6 +181,16 @@ new = '''    private fun releaseEngineRecording() {
 '''
 if s.count(old) != 1: raise SystemExit("releaseEngineRecording anchor missing")
 s = s.replace(old, new, 1)
+old = """    fun release() {
+        bluetoothAudioRouter.clearCommunicationRoute()
+"""
+new = """    fun release() {
+        liveVoiceForegroundRequested = false
+        runCatching { app.stopService(android.content.Intent(app, LiveVoiceForegroundService::class.java)) }
+        bluetoothAudioRouter.clearCommunicationRoute()
+"""
+if s.count(old) != 1: raise SystemExit("release anchor missing")
+s = s.replace(old, new, 1)
 p.write_text(s)
 
 print("Added visible microphone foreground service for user-started Gemini Live sessions.")
