@@ -113,6 +113,14 @@ jobs:
           grep -q 'First microphone PCM packet sent to Gemini' myra-source/app/src/main/java/com/myra/assistant/ai/GeminiLiveClient.kt
           grep -q 'First Gemini speaker PCM packet received' myra-source/app/src/main/java/com/myra/assistant/ai/GeminiLiveClient.kt
 
+      - name: Apply Gemini Live setup timeout and connection error handling
+        run: |
+          python3 -m py_compile myra-overrides/apply_gemini_connect_timeout_patch.py
+          python3 myra-overrides/apply_gemini_connect_timeout_patch.py
+          grep -q 'SETUP_TIMEOUT_SEC = 15L' myra-source/app/src/main/java/com/myra/assistant/ai/GeminiLiveClient.kt
+          grep -q 'Gemini Live did not complete setup within 15 seconds' myra-source/app/src/main/java/com/myra/assistant/ai/GeminiLiveClient.kt
+          grep -q 'cancelSetupTimeout()' myra-source/app/src/main/java/com/myra/assistant/ai/GeminiLiveClient.kt
+
       - name: Apply NetHunter Rootless setup wizard
         run: |
           python3 -m py_compile myra-overrides/apply_nethunter_rootless_wizard_patch.py
