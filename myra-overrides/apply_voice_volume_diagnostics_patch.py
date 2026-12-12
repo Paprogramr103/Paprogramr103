@@ -75,8 +75,8 @@ patch(diag,
 
 main = "app/src/main/java/com/myra/assistant/ui/main/MainActivity.kt"
 patch(main,
-'''                                         onOpenBatterySettings = { viewModel.openBatteryOptimizationSettings() },
-                                     )''',
+'''                                        onOpenBatterySettings = { viewModel.openBatteryOptimizationSettings() },
+                                    )''',
 '''                                         onOpenBatterySettings = { viewModel.openBatteryOptimizationSettings() },
                                          voiceOutputVolume = settings.voiceOutputVolume,
                                          onChangeVoiceVolume = { viewModel.setVoiceOutputVolume(it) },
