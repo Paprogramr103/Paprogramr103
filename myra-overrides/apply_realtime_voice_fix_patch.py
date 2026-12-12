@@ -112,10 +112,10 @@ if settings_path.exists():
     settings_text = settings_path.read_text(encoding="utf-8")
     mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }'
     if mirror not in settings_text:
-        plugin_repos_anchor = "pluginManagement {\\n  repositories {"
+        plugin_repos_anchor = "pluginManagement {\n  repositories {"
         dependency_repos_anchor = (
-            "dependencyResolutionManagement {\\n"
-            "  repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)\\n"
+            "dependencyResolutionManagement {\n"
+            "  repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)\n"
             "  repositories {"
         )
         if plugin_repos_anchor not in settings_text:
@@ -124,12 +124,12 @@ if settings_path.exists():
             raise SystemExit("settings.gradle.kts: dependencyResolutionManagement repositories block not found")
         settings_text = settings_text.replace(
             plugin_repos_anchor,
-            plugin_repos_anchor + "\\n    " + mirror,
+            plugin_repos_anchor + "\n    " + mirror,
             1,
         )
         settings_text = settings_text.replace(
             dependency_repos_anchor,
-            dependency_repos_anchor + "\\n    " + mirror,
+            dependency_repos_anchor + "\n    " + mirror,
             1,
         )
         settings_path.write_text(settings_text, encoding="utf-8")
