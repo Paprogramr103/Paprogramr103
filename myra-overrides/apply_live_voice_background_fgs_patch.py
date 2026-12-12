@@ -119,6 +119,11 @@ if "import com.myra.assistant.service.LiveVoiceForegroundService" not in s:
     if s.count(anchor) != 1: raise SystemExit("LiveVoice import anchor missing")
     s = s.replace(anchor, anchor + "import com.myra.assistant.service.LiveVoiceForegroundService\n", 1)
 
+if "liveVoiceForegroundRequested" not in s:
+    anchor = "    fun onAppPaused() {"
+    if s.count(anchor) != 1: raise SystemExit("foreground request state insertion anchor missing")
+    s = s.replace(anchor, "    private var liveVoiceForegroundRequested: Boolean = false\\n\\n" + anchor, 1)
+
 old = '''    fun onAppPaused() {
         audioEngine?.setMuted(true)
         releaseEngineRecording()
