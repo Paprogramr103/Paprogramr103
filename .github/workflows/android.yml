@@ -80,6 +80,13 @@ jobs:
           grep -q 'MyraKnowledgePolicy.SYSTEM_PROMPT' myra-source/app/src/main/java/com/myra/assistant/ai/GeminiLiveClient.kt
           grep -q 'browser se' myra-source/app/src/main/java/com/myra/assistant/ai/tools/AssistantPlanner.kt
 
+      - name: Apply allowlisted phone settings automation
+        run: |
+          python3 -m py_compile myra-overrides/apply_phone_control_patch.py
+          python3 myra-overrides/apply_phone_control_patch.py
+          grep -q 'DEVICE_SETTINGS' myra-source/app/src/main/java/com/myra/assistant/model/AppCommand.kt
+          grep -q 'open_device_settings_page' myra-source/app/src/main/java/com/myra/assistant/ai/ToolRegistry.kt
+
       - name: Upload extracted source for AI Brain audit
         uses: actions/upload-artifact@v4
         with:
