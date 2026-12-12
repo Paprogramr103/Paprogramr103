@@ -139,6 +139,15 @@ jobs:
           grep -q 'sos_confirm_immediate_button' myra-source/app/src/test/java/com/myra/assistant/Phase9SosAndConnectTest.kt
           grep -q 'youtubeVideoIdExtractionSupportsDirectLinks' myra-source/app/src/test/java/com/myra/assistant/Phase6PhoneControlTest.kt
 
+      - name: Apply persistent foreground service for background Live Voice
+        run: |
+          python3 -m py_compile myra-overrides/apply_live_voice_background_fgs_patch.py
+          python3 myra-overrides/apply_live_voice_background_fgs_patch.py
+          grep -q 'LiveVoiceForegroundService' myra-source/app/src/main/AndroidManifest.xml
+          grep -q 'MYRA Live Voice is active' myra-source/app/src/main/java/com/myra/assistant/service/LiveVoiceForegroundService.kt
+          grep -q 'liveVoiceForegroundRequested' myra-source/app/src/main/java/com/myra/assistant/viewmodel/coordinators/LiveVoiceCoordinator.kt
+          grep -q 'if (isVoiceMicOwned && liveVoiceForegroundRequested) return' myra-source/app/src/main/java/com/myra/assistant/viewmodel/coordinators/LiveVoiceCoordinator.kt
+
       - name: Upload extracted source for AI Brain audit
         uses: actions/upload-artifact@v4
         with:
