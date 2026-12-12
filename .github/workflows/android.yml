@@ -121,6 +121,14 @@ jobs:
           grep -q 'Install Termux (Official F-Droid)' myra-source/app/src/main/java/com/myra/assistant/ui/screens/SecurityMonitorScreen.kt
           grep -q 'Official Kali Rootless Guide' myra-source/app/src/main/java/com/myra/assistant/ui/screens/SecurityMonitorScreen.kt
 
+      - name: Apply remaining SOS confirmation and Security Finding History
+        run: |
+          python3 -m py_compile myra-overrides/apply_remaining_safety_security_patch.py
+          python3 myra-overrides/apply_remaining_safety_security_patch.py
+          grep -q 'sos_immediate_confirmation_dialog' myra-source/app/src/main/java/com/myra/assistant/ui/screens/SosSafetyScreen.kt
+          grep -q 'security_finding_history_card' myra-source/app/src/main/java/com/myra/assistant/ui/screens/SecurityMonitorScreen.kt
+          grep -q 'SecurityFindingRecord' myra-source/app/src/main/java/com/myra/assistant/model/SecurityModels.kt
+
       - name: Upload extracted source for AI Brain audit
         uses: actions/upload-artifact@v4
         with:
