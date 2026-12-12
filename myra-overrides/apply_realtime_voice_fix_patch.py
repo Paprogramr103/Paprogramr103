@@ -103,3 +103,30 @@ if missing:
     raise SystemExit("Gemini Live JSON key migration incomplete: " + ", ".join(missing))
 
 print("Gemini Live JSON wire keys migrated to camelCase; PCM input uses realtimeInput.audio.")
+
+
+# Avoid transient Maven Central HTTP 429 responses in hosted CI. Google's
+# read-only Maven Central mirror is queried before the canonical endpoints.
+settings_path = ROOT / "settings.gradle.kts"
+if settings_path.exists():
+    settings_text = settings_path.read_text(encoding="utf-8")
+    mirror = 'maven { url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }'
+    plugin_repos_anchor = "pluginManagement {\\n  repositories {"
+    if mirror not in settings_text:
+        if plugin_repos_anchor not in settings_text:
+            raise SystemExit("settings.gradle.kts: pluginManagement repositories block not found")
+        settings_text = settings_text.replace(
+            plugin_repos_anchor,
+            plugin_repos_anchor + "\\n    " + mirror,
+            1,
+        )
+        dependency_repos_anchor = "dependencyResolutionManagement {\\n  repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)\\n  repositories {"
+        if dependency_repos_anchor not in settings_text:
+            raise SystemExit("settings.gradle.kts: dependencyResolutionManagement repositories block not found")
+        settings_text = settings_text.replace(
+            dependency_repos_anchor,
+            dependency_repos_anchor + "\\n    " + mirror,
+            1,
+        )
+        settings_path.write_text(settings_text, encoding="utf-8")
+    print("Google-hosted Maven Central mirror added ahead of rate-limited Maven endpoints.")
