@@ -1,4 +1,4 @@
-name: MYRA Android Build
+name: MYRA Android Build # rebuild after notification settings compatibility fix
 
 on:
   push:
