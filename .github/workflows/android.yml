@@ -152,17 +152,24 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Run unit tests with transient Maven download retry
+      - name: Run unit tests using canonical Maven Central endpoint
         working-directory: myra-source
         run: |
+          # Robolectric defaults to repo1.maven.org, which returned HTTP 429.
+          # Use the canonical Maven Central hostname in the forked Gradle test JVMs.
+          ROBOLECTRIC_REPO="https://repo.maven.apache.org/maven2"
+          ARTIFACT_PATH="org/robolectric/android-all-instrumented/14-robolectric-10818077-i7/android-all-instrumented-14-robolectric-10818077-i7.jar"
+          echo "Checking Robolectric artifact endpoint: $ROBOLECTRIC_REPO/$ARTIFACT_PATH"
+          curl --fail --silent --show-error --location --retry 3 --retry-delay 5 --head "$ROBOLECTRIC_REPO/$ARTIFACT_PATH"
+          export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Drobolectric.dependency.repo.url=$ROBOLECTRIC_REPO"
           for attempt in 1 2 3; do
             echo "Unit test attempt $attempt of 3"
             if ./gradlew --no-daemon testDebugUnitTest; then
               exit 0
             fi
             if [ "$attempt" -lt 3 ]; then
-              echo "Tests failed; retrying in case Robolectric/Maven artifact download was transient."
-              sleep 15
+              echo "Tests failed; retrying after alternate Maven endpoint check."
+              sleep 20
             fi
           done
           exit 1
