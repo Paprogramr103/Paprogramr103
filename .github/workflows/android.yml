@@ -87,6 +87,14 @@ jobs:
           grep -q 'DEVICE_SETTINGS' myra-source/app/src/main/java/com/myra/assistant/model/AppCommand.kt
           grep -q 'open_device_settings_page' myra-source/app/src/main/java/com/myra/assistant/ai/ToolRegistry.kt
 
+      - name: Apply directional Accessibility swipe controls
+        run: |
+          python3 -m py_compile myra-overrides/apply_accessibility_gesture_patch.py
+          python3 myra-overrides/apply_accessibility_gesture_patch.py
+          grep -q 'fun swipeScreen(direction: String)' myra-source/app/src/main/java/com/myra/assistant/service/AccessibilityHelperService.kt
+          grep -q 'SWIPE_LEFT' myra-source/app/src/main/java/com/myra/assistant/model/AppCommand.kt
+          grep -q 'swipe_screen' myra-source/app/src/main/java/com/myra/assistant/ai/ToolRegistry.kt
+
       - name: Upload extracted source for AI Brain audit
         uses: actions/upload-artifact@v4
         with:
