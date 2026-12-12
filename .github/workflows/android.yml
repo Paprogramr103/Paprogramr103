@@ -129,6 +129,16 @@ jobs:
           grep -q 'security_finding_history_card' myra-source/app/src/main/java/com/myra/assistant/ui/screens/SecurityMonitorScreen.kt
           grep -q 'SecurityFindingRecord' myra-source/app/src/main/java/com/myra/assistant/model/SecurityModels.kt
 
+      - name: Apply YouTube direct-video, WhatsApp handoff, and hotspot-limit fixes
+        run: |
+          python3 -m py_compile myra-overrides/apply_real_action_limits_patch.py
+          python3 myra-overrides/apply_real_action_limits_patch.py
+          grep -q 'extractYouTubeVideoId' myra-source/app/src/main/java/com/myra/assistant/system/PhoneControlExtensions.kt
+          grep -q 'MYRA will not send automatically' myra-source/app/src/main/java/com/myra/assistant/system/AndroidToolsExecutor.kt
+          grep -q 'hotspot_client_visibility_card' myra-source/app/src/main/java/com/myra/assistant/ui/screens/SecurityMonitorScreen.kt
+          grep -q 'sos_confirm_immediate_button' myra-source/app/src/test/java/com/myra/assistant/Phase9SosAndConnectTest.kt
+          grep -q 'youtubeVideoIdExtractionSupportsDirectLinks' myra-source/app/src/test/java/com/myra/assistant/Phase6PhoneControlTest.kt
+
       - name: Upload extracted source for AI Brain audit
         uses: actions/upload-artifact@v4
         with:
