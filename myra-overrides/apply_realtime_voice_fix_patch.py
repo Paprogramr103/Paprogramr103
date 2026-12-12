@@ -19,10 +19,10 @@ patch(audio,
 '''                MediaRecorder.AudioSource.VOICE_COMMUNICATION,
                 MIC_SAMPLE_RATE,''')
 patch(audio,
-'''                    AudioAttributes.Builder()
+'''                AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_ASSISTANT)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)''',
-'''                    AudioAttributes.Builder()
+'''                AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_VOICE_COMMUNICATION)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)''')
 patch(audio,
