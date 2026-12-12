@@ -22,6 +22,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
+    timeout-minutes: 45
     steps:
       - name: Checkout selected MYRA branch
         uses: actions/checkout@v4
@@ -139,20 +140,8 @@ jobs:
         run: |
           keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 
-      - name: Build MYRA debug APK
-        working-directory: myra-source
-        run: ./gradlew --no-daemon --stacktrace assembleDebug
-
-      - name: Upload debug APK
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: MYRA-new-zip-debug-apk
-          path: myra-source/app/build/outputs/apk/debug/*.apk
-          if-no-files-found: error
-          retention-days: 14
-
-      - name: Run unit tests using canonical Maven Central endpoint
+      - name: Run unit tests before APK packaging
+        timeout-minutes: 15
         working-directory: myra-source
         run: |
           # Robolectric defaults to repo1.maven.org, which returned HTTP 429.
@@ -160,16 +149,16 @@ jobs:
           ROBOLECTRIC_REPO="https://repo.maven.apache.org/maven2"
           ARTIFACT_PATH="org/robolectric/android-all-instrumented/14-robolectric-10818077-i7/android-all-instrumented-14-robolectric-10818077-i7.jar"
           echo "Checking Robolectric artifact endpoint: $ROBOLECTRIC_REPO/$ARTIFACT_PATH"
-          curl --fail --silent --show-error --location --retry 3 --retry-delay 5 --head "$ROBOLECTRIC_REPO/$ARTIFACT_PATH"
+          curl --fail --silent --show-error --location --connect-timeout 15 --max-time 60 --retry 2 --retry-delay 5 --head "$ROBOLECTRIC_REPO/$ARTIFACT_PATH"
           export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Drobolectric.dependency.repo.url=$ROBOLECTRIC_REPO"
-          for attempt in 1 2 3; do
+          for attempt in 1 2; do
             echo "Unit test attempt $attempt of 3"
             if ./gradlew --no-daemon testDebugUnitTest; then
               exit 0
             fi
-            if [ "$attempt" -lt 3 ]; then
+            if [ "$attempt" -lt 2 ]; then
               echo "Tests failed; retrying after alternate Maven endpoint check."
-              sleep 20
+              sleep 10
             fi
           done
           exit 1
@@ -186,3 +175,18 @@ jobs:
             myra-source/myra-wakeword/build/test-results/**
           if-no-files-found: warn
           retention-days: 7
+
+
+      - name: Build MYRA debug APK
+        working-directory: myra-source
+        run: ./gradlew --no-daemon --stacktrace assembleDebug
+
+      - name: Upload debug APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: MYRA-new-zip-debug-apk
+          path: myra-source/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
