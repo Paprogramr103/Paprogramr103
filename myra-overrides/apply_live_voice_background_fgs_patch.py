@@ -127,7 +127,7 @@ old = '''    fun onAppPaused() {
 new = '''    fun onAppPaused() {
         // A user-started microphone FGS keeps the live session alive while the
         // Activity is backgrounded. Do not mute/release the AudioRecord here.
-        if (isVoiceMicOwned && LiveVoiceForegroundService.isRunning) return
+        if (isVoiceMicOwned && liveVoiceForegroundRequested) return
         audioEngine?.setMuted(true)
         releaseEngineRecording()
     }
@@ -152,11 +152,14 @@ new = '''    private fun acquireAndStartEngineRecording(): Boolean {
             )
         }.isSuccess
         if (!serviceStarted) {
+            liveVoiceForegroundRequested = false
             scope.launch { myraRepo.log("ERROR", "LiveVoiceFGS", "Android blocked the microphone foreground service start.") }
             return false
         }
+        liveVoiceForegroundRequested = true
         val started = engine.startRecording()
         if (!started) {
+            liveVoiceForegroundRequested = false
             runCatching { app.stopService(android.content.Intent(app, LiveVoiceForegroundService::class.java)) }
         }
         isVoiceMicOwned = started
@@ -171,6 +174,7 @@ old = '''    private fun releaseEngineRecording() {
 '''
 new = '''    private fun releaseEngineRecording() {
         audioEngine?.stopRecording()
+        liveVoiceForegroundRequested = false
         runCatching { app.stopService(android.content.Intent(app, LiveVoiceForegroundService::class.java)) }
         val wasOwned = isVoiceMicOwned
         isVoiceMicOwned = false
