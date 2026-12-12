@@ -167,7 +167,9 @@ jobs:
           ROBOLECTRIC_REPO="https://repo.maven.apache.org/maven2"
           ARTIFACT_PATH="org/robolectric/android-all-instrumented/14-robolectric-10818077-i7/android-all-instrumented-14-robolectric-10818077-i7.jar"
           echo "Checking Robolectric artifact endpoint: $ROBOLECTRIC_REPO/$ARTIFACT_PATH"
-          curl --fail --silent --show-error --location --connect-timeout 15 --max-time 60 --retry 2 --retry-delay 5 --head "$ROBOLECTRIC_REPO/$ARTIFACT_PATH"
+          if ! curl --fail --silent --show-error --location --connect-timeout 15 --max-time 60 --retry 2 --retry-delay 5 --head "$ROBOLECTRIC_REPO/$ARTIFACT_PATH"; then
+            echo "::warning::Robolectric preflight endpoint check failed; continue to Gradle tests so the actual failure is captured in test reports."
+          fi
           export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -Drobolectric.dependency.repo.url=$ROBOLECTRIC_REPO"
           for attempt in 1 2; do
             echo "Unit test attempt $attempt of 2"
