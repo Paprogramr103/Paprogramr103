@@ -62,3 +62,44 @@ patch(live,
         val payload = JSONObject().apply {''')
 
 print("Realtime duplex voice routing and first-packet diagnostics applied.")
+
+# Gemini Live WebSocket uses the JSON REST field names (lower camelCase).
+# Snake_case here is not accepted by the JSON WebSocket protocol and causes
+# setup/input/tool messages to be ignored or rejected by the server.
+live = "app/src/main/java/com/myra/assistant/ai/GeminiLiveClient.kt"
+json_keys = {
+    '"system_instruction"': '"systemInstruction"',
+    '"generation_config"': '"generationConfig"',
+    '"response_modalities"': '"responseModalities"',
+    '"speech_config"': '"speechConfig"',
+    '"voice_config"': '"voiceConfig"',
+    '"voice_name"': '"voiceName"',
+    '"function_declarations"': '"functionDeclarations"',
+    '"output_audio_transcription"': '"outputAudioTranscription"',
+    '"input_audio_transcription"': '"inputAudioTranscription"',
+    '"realtime_input"': '"realtimeInput"',
+    '"media_chunks"': '"audio"',
+    '"mime_type"': '"mimeType"',
+    '"client_content"': '"clientContent"',
+    '"turn_complete"': '"turnComplete"',
+    '"tool_response"': '"toolResponse"',
+    '"function_responses"': '"functionResponses"',
+}
+live_path = ROOT / live
+live_text = live_path.read_text(encoding="utf-8")
+for old_key, new_key in json_keys.items():
+    if old_key in live_text:
+        live_text = live_text.replace(old_key, new_key)
+live_path.write_text(live_text, encoding="utf-8")
+
+required_wire_keys = (
+    '"systemInstruction"', '"generationConfig"', '"responseModalities"',
+    '"speechConfig"', '"voiceName"', '"realtimeInput"', '"audio"',
+    '"mimeType"', '"clientContent"', '"turnComplete"', '"toolResponse"',
+    '"functionResponses"',
+)
+missing = [key for key in required_wire_keys if key not in live_text]
+if missing:
+    raise SystemExit("Gemini Live JSON key migration incomplete: " + ", ".join(missing))
+
+print("Gemini Live JSON wire keys migrated to camelCase; PCM input uses realtimeInput.audio.")
