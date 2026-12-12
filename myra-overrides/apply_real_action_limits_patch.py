@@ -55,7 +55,7 @@ helper='''        fun extractYouTubeVideoId(raw: String): String? {
                     if (i>=0) parts.getOrNull(i+1) else null
                 }
             }
-            return id?.takeIf { it.matches(Regex("^[A-Za-z0-9_-]{11}$") }
+            return id?.takeIf { it.matches(Regex("^[A-Za-z0-9_-]{11}$")) }
         }
 
 '''
