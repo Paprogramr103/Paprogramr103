@@ -5,11 +5,8 @@ p = ROOT / "app/src/main/java/com/myra/assistant/ui/screens/SecurityMonitorScree
 s = p.read_text(encoding="utf-8")
 
 imports_anchor = "import androidx.compose.ui.platform.testTag"
-imports_new = """import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Intent
+imports_new = """import android.content.Intent
 import android.net.Uri
-import android.content.Context
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag"""
 if imports_new not in s:
