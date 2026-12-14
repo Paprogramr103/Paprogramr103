@@ -129,6 +129,9 @@ jobs:
         working-directory: myra-source
         run: |
           set -o pipefail
+          # Robolectric's default repo1.maven.org endpoint is rate-limiting CI (HTTP 429).
+          # Use the canonical Maven Central hostname for its runtime Android SDK artifact.
+          export JAVA_TOOL_OPTIONS="-Drobolectric.dependency.repo.url=https://repo.maven.apache.org/maven2"
           ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
 
       - name: Upload unit test reports
