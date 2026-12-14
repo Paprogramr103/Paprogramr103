@@ -74,6 +74,20 @@ jobs:
           echo "Kotlin source files: $(find myra-source -type f -name '*.kt' | wc -l)"
           echo "Test source files: $(find myra-source -type f \( -path '*/src/test/*' -o -path '*/src/androidTest/*' \) -name '*.kt' | wc -l)"
 
+      - name: Package extracted source for safe targeted review
+        run: |
+          set -euo pipefail
+          cd myra-source
+          zip -qr ../MYRA-extracted-source-for-review.zip .
+          cd ..
+      - name: Upload extracted source for targeted patch review
+        uses: actions/upload-artifact@v4
+        with:
+          name: MYRA-extracted-source-review
+          path: MYRA-extracted-source-for-review.zip
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Audit Offline Mode and NetHunter source before removal
         run: |
           set -euo pipefail
@@ -87,13 +101,8 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Apply verified-source Real-Time Voice fixes
-        run: |
-          set -euo pipefail
-          python3 myra-overrides/apply_realtime_voice_fix_patch.py
-          python3 myra-overrides/apply_gemini_connect_timeout_patch.py
-          python3 myra-overrides/apply_voice_volume_diagnostics_patch.py
-          echo "Applied Gemini Live wire-schema, duplex audio, setup timeout, and voice-volume diagnostics patches."
+      - name: Hold unverified voice patches until source-specific anchors are reviewed
+        run: echo "Voice patch scripts are not run until their anchors are verified against this ZIP."
 
       - name: Generate local debug keystore
         working-directory: myra-source
