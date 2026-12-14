@@ -104,12 +104,16 @@ if start in test_text:
             }
         }
         composeRule.waitForIdle()
-        composeRule.onNodeWithTag("offline_wake_word_card").assertDoesNotExist()
+        assertEquals(
+            0,
+            composeRule.onAllNodesWithText("Offline Wake Word", substring = true)
+                .fetchSemanticsNodes().size,
+        )
     }
 
 '''
     test_text = test_text[:a] + replacement + test_text[b:]
-    if "import androidx.compose.ui.test.assertDoesNotExist" not in test_text:
+    if "assertDoesNotExist" in test_text:
         test_text = test_text.replace(
             "import androidx.compose.ui.test.assertIsDisplayed\n",
             "import androidx.compose.ui.test.assertIsDisplayed\nimport androidx.compose.ui.test.assertDoesNotExist\n",
