@@ -74,6 +74,19 @@ jobs:
           echo "Kotlin source files: $(find myra-source -type f -name '*.kt' | wc -l)"
           echo "Test source files: $(find myra-source -type f \( -path '*/src/test/*' -o -path '*/src/androidTest/*' \) -name '*.kt' | wc -l)"
 
+      - name: Audit Offline Mode and NetHunter source before removal
+        run: |
+          set -euo pipefail
+          python3 myra-overrides/audit_offline_nethunter.py
+
+      - name: Upload source audit report
+        uses: actions/upload-artifact@v4
+        with:
+          name: MYRA-offline-nethunter-source-audit
+          path: myra-source-audit.txt
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Apply verified-source Real-Time Voice fixes
         run: |
           set -euo pipefail
