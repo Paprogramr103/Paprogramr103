@@ -7,6 +7,7 @@ on:
     paths:
       - "myra (4).zip"
       - ".github/workflows/android.yml"
+      - "myra-overrides/**"
   workflow_dispatch:
 
 concurrency:
@@ -74,6 +75,11 @@ jobs:
           echo "Kotlin source files: $(find myra-source -type f -name '*.kt' | wc -l)"
           echo "Test source files: $(find myra-source -type f \( -path '*/src/test/*' -o -path '*/src/androidTest/*' \) -name '*.kt' | wc -l)"
 
+      - name: Apply guarded Offline Wake Word removal (preserve live voice)
+        run: |
+          set -euo pipefail
+          python3 myra-overrides/apply_safe_offline_removal.py
+
       - name: Package extracted source for safe targeted review
         run: |
           set -euo pipefail
@@ -93,6 +99,15 @@ jobs:
           set -euo pipefail
           python3 myra-overrides/audit_offline_nethunter.py
 
+      - name: Verify no production NetHunter/Kali integration remains
+        run: |
+          set -euo pipefail
+          if grep -RniE 'nethunter|net hunter|kali[- ]linux|termux' myra-source/app/src/main; then
+            echo "::error::Unexpected NetHunter/Kali/Termux production reference remains."
+            exit 1
+          fi
+          echo "PASS: No NetHunter/Kali/Termux integration in app production sources."
+
       - name: Upload source audit report
         uses: actions/upload-artifact@v4
         with:
@@ -103,11 +118,6 @@ jobs:
 
       - name: Hold unverified voice patches until source-specific anchors are reviewed
         run: echo "Voice patch scripts are not run until their anchors are verified against this ZIP."
-
-      - name: Block APK build until requested removals are applied and verified
-        run: |
-          echo "::error::Build intentionally blocked: Offline Wake Word UI/settings and NetHunter audit must be resolved before producing the APK."
-          exit 1
 
       - name: Generate local debug keystore
         working-directory: myra-source
