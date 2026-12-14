@@ -119,6 +119,13 @@ if start in test_text:
             "import androidx.compose.ui.test.assertIsDisplayed\nimport androidx.compose.ui.test.assertDoesNotExist\n",
             1,
         )
+    # Compose test matchers are extension functions and must be imported explicitly.
+    matcher_import = "import androidx.compose.ui.test.onAllNodesWithText\\n"
+    if matcher_import.strip() not in test_text:
+        package_end = test_text.find("\\n")
+        if package_end < 0:
+            raise SystemExit("::error::Cannot locate package declaration in UI test.")
+        test_text = test_text[:package_end + 1] + "\\n" + matcher_import + test_text[package_end + 1:]
     UI_TEST.write_text(test_text, encoding="utf-8")
 elif "triggers screen hides retired offline wake controls" not in test_text:
     raise SystemExit("::error::Expected obsolete Offline Wake UI test anchor not found; refusing unsafe test edit.")
