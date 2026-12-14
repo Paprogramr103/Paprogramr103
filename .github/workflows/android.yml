@@ -74,6 +74,14 @@ jobs:
           echo "Kotlin source files: $(find myra-source -type f -name '*.kt' | wc -l)"
           echo "Test source files: $(find myra-source -type f \( -path '*/src/test/*' -o -path '*/src/androidTest/*' \) -name '*.kt' | wc -l)"
 
+      - name: Apply verified-source Real-Time Voice fixes
+        run: |
+          set -euo pipefail
+          python3 myra-overrides/apply_realtime_voice_fix_patch.py
+          python3 myra-overrides/apply_gemini_connect_timeout_patch.py
+          python3 myra-overrides/apply_voice_volume_diagnostics_patch.py
+          echo "Applied Gemini Live wire-schema, duplex audio, setup timeout, and voice-volume diagnostics patches."
+
       - name: Generate local debug keystore
         working-directory: myra-source
         run: |
