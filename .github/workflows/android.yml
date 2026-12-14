@@ -104,6 +104,11 @@ jobs:
       - name: Hold unverified voice patches until source-specific anchors are reviewed
         run: echo "Voice patch scripts are not run until their anchors are verified against this ZIP."
 
+      - name: Block APK build until requested removals are applied and verified
+        run: |
+          echo "::error::Build intentionally blocked: Offline Wake Word UI/settings and NetHunter audit must be resolved before producing the APK."
+          exit 1
+
       - name: Generate local debug keystore
         working-directory: myra-source
         run: |
