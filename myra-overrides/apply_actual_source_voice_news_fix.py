@@ -123,6 +123,11 @@ replace_once(
         if (lower.contains("aaj ki khabar") ||
 '''
 )
+version_catalog = ROOT / "gradle/libs.versions.toml"
+catalog_text = version_catalog.read_text()
+if catalog_text.count('kotlin = "2.4.21"') != 1:
+    raise SystemExit("Version catalog: expected Kotlin 2.4.21 entry; refusing unsafe edit")
+version_catalog.write_text(catalog_text.replace('kotlin = "2.4.21"', 'kotlin = "2.5.0"', 1))
 test_network = ROOT / "app/src/test/java/com/myra/assistant/CompanionNetworkAndSecurityTest.kt"
 network_text = test_network.read_text()
 for old, new in [
