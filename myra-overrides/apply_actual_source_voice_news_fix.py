@@ -131,10 +131,10 @@ version_catalog.write_text(catalog_text.replace('kotlin = "2.4.21"', 'kotlin = "
 test_network = ROOT / "app/src/test/java/com/myra/assistant/CompanionNetworkAndSecurityTest.kt"
 network_text = test_network.read_text()
 for old, new in [
+    ("prebuilt_voice_config", "prebuiltVoiceConfig"),
     ("generation_config", "generationConfig"),
     ("speech_config", "speechConfig"),
     ("voice_config", "voiceConfig"),
-    ("prebuilt_voice_config", "prebuiltVoiceConfig"),
     ("voice_name", "voiceName"),
 ]:
     network_text = network_text.replace(old, new)
