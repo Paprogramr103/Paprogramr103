@@ -170,10 +170,12 @@ jobs:
           retention-days: 14
 
       - name: Build debug APK from the uploaded ZIP
+        if: always() && !cancelled()
         working-directory: myra-source
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
 
       - name: Verify APK output
+        if: always() && !cancelled()
         run: |
           set -euo pipefail
           APK="myra-source/app/build/outputs/apk/debug/app-debug.apk"
@@ -182,6 +184,7 @@ jobs:
           sha256sum "$APK"
 
       - name: Upload debug APK
+        if: always() && !cancelled()
         uses: actions/upload-artifact@v4
         with:
           name: MYRA-myra4-debug-apk
