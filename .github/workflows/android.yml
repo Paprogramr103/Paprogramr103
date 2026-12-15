@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - myra/new-ai-studio-zip-2026-12-11
+      - myra/news-voice-latency-fixes-2026-12-15
     paths:
       - "myra (4).zip"
       - ".github/workflows/android.yml"
@@ -80,6 +81,25 @@ jobs:
           set -euo pipefail
           python3 myra-overrides/apply_safe_offline_removal.py
 
+      - name: Apply reviewed Gemini Live realtime audio and protocol fixes
+        run: |
+          set -euo pipefail
+          python3 myra-overrides/apply_realtime_voice_fix_patch.py
+
+      - name: Apply live News voice tool and transcript fallback
+        run: |
+          set -euo pipefail
+          python3 myra-overrides/apply_news_voice_tool_patch.py
+          python3 myra-overrides/apply_news_voice_fallback_patch.py
+
+      - name: Verify voice and News routing patches
+        run: |
+          set -euo pipefail
+          grep -q '"realtimeInput"' myra-source/app/src/main/java/com/myra/assistant/ai/GeminiLiveClient.kt
+          grep -q '"fetch_live_news"' myra-source/app/src/main/java/com/myra/assistant/ai/ToolRegistry.kt
+          grep -q 'asksForNews' myra-source/app/src/main/java/com/myra/assistant/viewmodel/coordinators/LiveVoiceCoordinator.kt
+          echo "PASS: Gemini Live wire format and spoken News routing patches are present."
+
       - name: Package extracted source for safe targeted review
         run: |
           set -euo pipefail
@@ -115,9 +135,6 @@ jobs:
           path: myra-source-audit.txt
           if-no-files-found: error
           retention-days: 14
-
-      - name: Hold unverified voice patches until source-specific anchors are reviewed
-        run: echo "Voice patch scripts are not run until their anchors are verified against this ZIP."
 
       - name: Generate local debug keystore
         working-directory: myra-source
