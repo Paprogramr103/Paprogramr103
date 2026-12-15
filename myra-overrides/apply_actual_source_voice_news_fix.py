@@ -34,6 +34,28 @@ p = ROOT / live
 s = p.read_text()
 for old, new in repls:
     s = s.replace(old, new)
+# Live API expects audio as a Blob object, not the deprecated mediaChunks array.
+old_audio = '''                    put(
+                        "audio",
+                        JSONArray().put(
+                            JSONObject().apply {
+                                put("mimeType", "audio/pcm;rate=16000")
+                                put("data", encoded)
+                            },
+                        ),
+                    )
+'''
+new_audio = '''                    put(
+                        "audio",
+                        JSONObject().apply {
+                            put("mimeType", "audio/pcm;rate=16000")
+                            put("data", encoded)
+                        },
+                    )
+'''
+if s.count(old_audio) != 1:
+    raise SystemExit("GeminiLiveClient.kt: expected one audio Blob anchor; refusing unsafe edit")
+s = s.replace(old_audio, new_audio, 1)
 p.write_text(s)
 
 coordinator = 'app/src/main/java/com/myra/assistant/viewmodel/coordinators/LiveVoiceCoordinator.kt'
