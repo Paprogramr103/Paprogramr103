@@ -81,6 +81,21 @@ jobs:
           set -euo pipefail
           python3 myra-overrides/apply_safe_offline_removal.py
 
+      - name: Upload extracted source before voice patch diagnosis
+        run: |
+          set -euo pipefail
+          cd myra-source
+          zip -qr ../MYRA-source-before-voice-patches.zip .
+          cd ..
+        # Preserve the exact extracted source so patch anchors can be inspected.
+      - name: Store source snapshot for diagnosis
+        uses: actions/upload-artifact@v4
+        with:
+          name: MYRA-source-before-voice-patches
+          path: MYRA-source-before-voice-patches.zip
+          if-no-files-found: error
+          retention-days: 3
+
       - name: Apply reviewed Gemini Live realtime audio and protocol fixes
         run: |
           set -euo pipefail
