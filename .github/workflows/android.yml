@@ -96,24 +96,14 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-      - name: Apply reviewed Gemini Live realtime audio and protocol fixes
+      - name: Apply source-verified Gemini Live and spoken News fixes
         run: |
           set -euo pipefail
-          python3 myra-overrides/apply_realtime_voice_fix_patch.py
-
-      - name: Apply live News voice tool and transcript fallback
-        run: |
-          set -euo pipefail
-          python3 myra-overrides/apply_news_voice_tool_patch.py
-          python3 myra-overrides/apply_news_voice_fallback_patch.py
-
-      - name: Verify voice and News routing patches
-        run: |
-          set -euo pipefail
+          python3 myra-overrides/apply_actual_source_voice_news_fix.py
           grep -q '"realtimeInput"' myra-source/app/src/main/java/com/myra/assistant/ai/GeminiLiveClient.kt
-          grep -q '"fetch_live_news"' myra-source/app/src/main/java/com/myra/assistant/ai/ToolRegistry.kt
-          grep -q 'asksForNews' myra-source/app/src/main/java/com/myra/assistant/viewmodel/coordinators/LiveVoiceCoordinator.kt
-          echo "PASS: Gemini Live wire format and spoken News routing patches are present."
+          grep -q '"functionDeclarations"' myra-source/app/src/main/java/com/myra/assistant/ai/GeminiLiveClient.kt
+          grep -q 'asksForLiveInfo' myra-source/app/src/main/java/com/myra/assistant/viewmodel/coordinators/LiveVoiceCoordinator.kt
+          echo "PASS: source-verified Gemini Live and spoken News fixes are present."
 
       - name: Package extracted source for safe targeted review
         run: |
