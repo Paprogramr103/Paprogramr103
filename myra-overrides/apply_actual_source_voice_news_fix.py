@@ -123,6 +123,35 @@ replace_once(
         if (lower.contains("aaj ki khabar") ||
 '''
 )
+test_network = ROOT / "app/src/test/java/com/myra/assistant/CompanionNetworkAndSecurityTest.kt"
+network_text = test_network.read_text()
+for old, new in [
+    ("generation_config", "generationConfig"),
+    ("speech_config", "speechConfig"),
+    ("voice_config", "voiceConfig"),
+    ("prebuilt_voice_config", "prebuiltVoiceConfig"),
+    ("voice_name", "voiceName"),
+]:
+    network_text = network_text.replace(old, new)
+test_network.write_text(network_text)
+
+test_voice = ROOT / "app/src/test/java/com/myra/assistant/Phase18RealDeviceReadinessTest.kt"
+voice_test_text = test_voice.read_text()
+old_weather_assertion = """        assertFalse(
+            LiveVoiceCoordinator.shouldDispatchParsedVoiceCommand(
+                userText = "Aaj mausam kaisa hai",
+                toolCalledThisTurn = false,
+            ),
+        )"""
+new_weather_assertion = """        assertTrue(
+            LiveVoiceCoordinator.shouldDispatchParsedVoiceCommand(
+                userText = "Aaj mausam kaisa hai",
+                toolCalledThisTurn = false,
+            ),
+        )"""
+if voice_test_text.count(old_weather_assertion) != 1:
+    raise SystemExit("Phase18 test: expected one old weather assertion; refusing unsafe edit")
+test_voice.write_text(voice_test_text.replace(old_weather_assertion, new_weather_assertion, 1))
 print("PASS: Gemini Live JSON wire fields use documented camelCase.")
 print("PASS: Spoken news/weather intents route to the existing Brain tools.")
 print("PASS: Existing Gemini model, Aoede voice, sample rates and AudioEngine are preserved.")
