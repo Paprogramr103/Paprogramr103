@@ -106,7 +106,14 @@ jobs:
           find app/src/main/java -iname '*ToolRegistry*' -o -iname '*Gemini*Tool*'
           grep -R -n -E "object ToolRegistry|class ToolRegistry|fun .*Declaration|fun .*tools" app/src/main/java/com/myra/assistant
           echo "=== SystemControlCoordinator declaration ==="
-          grep -R -n -B 8 -A 65 "class SystemControlCoordinator" app/src/main/java
+          grep -R -n -B 8 -A 100 "class SystemControlCoordinator" app/src/main/java || true
+          echo "=== ToolRegistry candidate files and declarations ==="
+          find app/src/main/java -type f -name '*.kt' -print0 | xargs -0 grep -n -E "object ToolRegistry|class ToolRegistry|fun .*Declaration|fun .*tools" || true
+          echo "=== SystemControlCoordinator complete source ==="
+          sed -n '1,240p' app/src/main/java/com/myra/assistant/viewmodel/coordinators/SystemControlCoordinator.kt
+          echo "=== Verification test imports and failing test ==="
+          sed -n '1,90p' app/src/test/java/com/myra/assistant/Phase19FinalMasterVerificationTest.kt
+          sed -n '385,470p' app/src/test/java/com/myra/assistant/Phase19FinalMasterVerificationTest.kt
 
       - name: Run unit tests
         working-directory: myra-source
