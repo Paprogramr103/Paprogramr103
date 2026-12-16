@@ -73,6 +73,16 @@ jobs:
         working-directory: myra-source
         run: ./gradlew --no-daemon --refresh-dependencies --stacktrace assembleDebug
 
+      - name: Diagnose failing verification test against current source APIs
+        working-directory: myra-source
+        run: |
+          echo "=== failing test lines 360-440 ==="
+          sed -n '360,440p' app/src/test/java/com/myra/assistant/Phase19FinalMasterVerificationTest.kt
+          echo "=== Gemini tools declaration symbols ==="
+          grep -R -n -E "buildGeminiToolsDeclaration|GeminiToolsDeclaration|toolsDeclaration" app/src/main app/src/test || true
+          echo "=== candidate constructor/function around failing line 423 ==="
+          grep -R -n -E "MyraApplication|CoroutineScope|on.*Error|on.*Result" app/src/main/java/com/myra/assistant | head -160 || true
+
       - name: Run unit tests
         working-directory: myra-source
         run: ./gradlew --no-daemon testDebugUnitTest
