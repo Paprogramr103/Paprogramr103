@@ -127,6 +127,9 @@ jobs:
           echo "=== ToolRegistry source files ==="
           find app/src/main/java -iname '*ToolRegistry*' -o -iname '*Gemini*Tool*'
           grep -R -n -E "object ToolRegistry|class ToolRegistry|fun .*Declaration|fun .*tools" app/src/main/java/com/myra/assistant
+          echo "=== PcCompanionServer declaration and constructors ==="
+          grep -R -n -B 12 -A 70 "class PcCompanionServer" app/src/main/java || true
+          grep -R -n -B 8 -A 45 "PcCompanionServer(" app/src/main/java || true
           echo "=== SystemControlCoordinator declaration ==="
           grep -R -n -B 8 -A 100 "class SystemControlCoordinator" app/src/main/java || true
           echo "=== ToolRegistry candidate files and declarations ==="
