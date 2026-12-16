@@ -65,10 +65,6 @@ jobs:
           s = s.replace('String.format("%.2f GB", mb / 1024.0)', 'String.format(Locale.US, "%.2f GB", mb / 1024.0)')
           p.write_text(s)
 
-          p = Path("app/src/main/java/com/myra/assistant/ai/GeminiLiveClient.kt")
-          s = p.read_text().replace("scheduler.scheduleAtFixedRate({", "scheduler.scheduleWithFixedDelay({")
-          p.write_text(s)
-
           p = Path("app/src/main/java/com/myra/assistant/system/AndroidToolsExecutor.kt")
           s = p.read_text().replace(
               "val dataIntent = Intent(Settings.ACTION_DATA_USAGE_SETTINGS)",
@@ -93,13 +89,13 @@ jobs:
         working-directory: myra-source
         run: ./gradlew --no-daemon --stacktrace :app:testDebugUnitTest
 
-      - name: Build MYRA debug APK
-        working-directory: myra-source
-        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
-
       - name: Run Android lint
         working-directory: myra-source
         run: ./gradlew --no-daemon :app:lintDebug
+
+      - name: Build MYRA debug APK after tests and lint
+        working-directory: myra-source
+        run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
 
       - name: Record APK checksum and test summary
         working-directory: myra-source
