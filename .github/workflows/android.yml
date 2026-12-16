@@ -51,6 +51,39 @@ jobs:
           echo "=== Android configuration ==="
           grep -nE 'namespace|applicationId|compileSdk|targetSdk|minSdk|versionName' myra-source/app/build.gradle.kts
 
+      - name: Apply narrowly scoped correctness fixes from lint audit
+        working-directory: myra-source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/main/java/com/myra/assistant/ui/screens/SecurityGuardianCards.kt")
+          s = p.read_text()
+          if "import java.util.Locale" not in s:
+              s = s.replace("package com.myra.assistant.ui.screens\n", "package com.myra.assistant.ui.screens\n\nimport java.util.Locale\n", 1)
+          s = s.replace('String.format("%.1f KB", kb)', 'String.format(Locale.US, "%.1f KB", kb)')
+          s = s.replace('String.format("%.1f MB", mb)', 'String.format(Locale.US, "%.1f MB", mb)')
+          s = s.replace('String.format("%.2f GB", mb / 1024.0)', 'String.format(Locale.US, "%.2f GB", mb / 1024.0)')
+          p.write_text(s)
+
+          p = Path("app/src/main/java/com/myra/assistant/ai/GeminiLiveClient.kt")
+          s = p.read_text().replace("scheduler.scheduleAtFixedRate({", "scheduler.scheduleWithFixedDelay({")
+          p.write_text(s)
+
+          p = Path("app/src/main/java/com/myra/assistant/system/AndroidToolsExecutor.kt")
+          s = p.read_text().replace(
+              "val dataIntent = Intent(Settings.ACTION_DATA_USAGE_SETTINGS)",
+              "val dataIntent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {\n                    Intent(Settings.ACTION_DATA_USAGE_SETTINGS)\n                } else {\n                    Intent(Settings.ACTION_WIRELESS_SETTINGS)\n                }"
+          )
+          p.write_text(s)
+
+          p = Path("app/src/main/java/com/myra/assistant/security/PhoneSecurityAnalyzer.kt")
+          s = p.read_text().replace(
+              "Manifest.permission.ACCESS_BACKGROUND_LOCATION",
+              '"android.permission.ACCESS_BACKGROUND_LOCATION"'
+          )
+          p.write_text(s)
+          PY
+
       - name: Generate local debug keystore
         working-directory: myra-source
         run: |
