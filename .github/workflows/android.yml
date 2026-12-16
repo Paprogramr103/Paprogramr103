@@ -45,26 +45,7 @@ jobs:
           test -f myra-source/app/build.gradle.kts
           chmod +x myra-source/gradlew
           sed -i '/org.gradle.toolchains.foojay-resolver-convention/d' myra-source/settings.gradle.kts
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("myra-source/settings.gradle.kts")
-          s = p.read_text()
-          marker = "pluginManagement {"
-          patch = '''pluginManagement {
-            resolutionStrategy {
-              eachPlugin {
-                if (requested.id.id == "org.jetbrains.kotlin.plugin.compose") {
-                  useModule("org.jetbrains.kotlin:compose-compiler-gradle-plugin:${requested.version}")
-                }
-              }
-            }
-          '''
-          if "compose-compiler-gradle-plugin" not in s:
-              if marker not in s:
-                  raise SystemExit("pluginManagement block not found")
-              s = s.replace(marker, patch, 1)
-          p.write_text(s)
-          PY
+          echo "Using the ZIP's standard Gradle pluginManagement repositories; no custom Compose plugin remapping."
           echo "=== root build.gradle.kts ==="
           cat myra-source/build.gradle.kts
           echo "=== settings.gradle.kts ==="
