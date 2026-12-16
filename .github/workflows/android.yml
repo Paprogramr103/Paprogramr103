@@ -82,6 +82,11 @@ jobs:
           grep -R -n -E "buildGeminiToolsDeclaration|GeminiToolsDeclaration|toolsDeclaration" app/src/main app/src/test || true
           echo "=== candidate constructor/function around failing line 423 ==="
           grep -R -n -E "MyraApplication|CoroutineScope|on.*Error|on.*Result" app/src/main/java/com/myra/assistant | head -160 || true
+          echo "=== ToolRegistry source files ==="
+          find app/src/main/java -iname '*ToolRegistry*' -o -iname '*Gemini*Tool*'
+          grep -R -n -E "object ToolRegistry|class ToolRegistry|fun .*Declaration|fun .*tools" app/src/main/java/com/myra/assistant
+          echo "=== SystemControlCoordinator declaration ==="
+          grep -R -n -B 8 -A 65 "class SystemControlCoordinator" app/src/main/java
 
       - name: Run unit tests
         working-directory: myra-source
