@@ -74,6 +74,28 @@ jobs:
           echo "=== Kotlin/Compose version declarations ==="
           grep -R -n -E 'kotlin|compose' myra-source/gradle/libs.versions.toml myra-source/build.gradle.kts myra-source/settings.gradle.kts 2>/dev/null || true
 
+      - name: Fix stale verification test API calls in extracted myra (5).zip
+        working-directory: myra-source
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path("app/src/test/java/com/myra/assistant/Phase19FinalMasterVerificationTest.kt")
+          s = p.read_text()
+          replacements = {
+              "ToolRegistry.buildGeminiToolsDeclaration()": "ToolRegistry.geminiToolDeclarationsJson()",
+              "PcCompanionServer(app, scope) { _ -> }": "PcCompanionServer { _, _ -> }",
+          }
+          for old, new in replacements.items():
+              count = s.count(old)
+              if count != 1:
+                  raise SystemExit(f"Expected exactly one occurrence of {old!r}, found {count}; refusing unsafe patch")
+              s = s.replace(old, new, 1)
+          p.write_text(s)
+          print("Patched stale test API calls; production source and features unchanged.")
+          PY
+          echo "=== patched verification test lines ==="
+          sed -n '388,430p' app/src/test/java/com/myra/assistant/Phase19FinalMasterVerificationTest.kt
+
       - name: Inspect NetHunter action routing
         working-directory: myra-source
         run: |
