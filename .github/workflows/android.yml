@@ -4,12 +4,12 @@ on:
   push:
     branches: [main]
     paths:
-      - "myra.zip"
+      - "myra (5).zip"
       - ".github/workflows/android.yml"
   pull_request:
     branches: [main]
     paths:
-      - "myra (3).zip"
+      - "myra (5).zip"
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
@@ -36,10 +36,10 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Extract MYRA source
+      - name: Verify and extract ONLY myra (5).zip
         run: |
-          test -s myra.zip
-          unzip -q myra.zip -d myra-source
+          test -s "myra (5).zip"
+          unzip -q "myra (5).zip" -d myra-source
           test -f myra-source/gradlew
           test -f myra-source/gradle/wrapper/gradle-wrapper.jar
           test -f myra-source/app/build.gradle.kts
