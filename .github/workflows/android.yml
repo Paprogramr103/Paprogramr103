@@ -49,7 +49,7 @@ jobs:
           from pathlib import Path
           p = Path("myra-source/settings.gradle.kts")
           s = p.read_text()
-          needle = "pluginManagement {\\n"
+          marker = "pluginManagement {"
           patch = '''pluginManagement {
             resolutionStrategy {
               eachPlugin {
@@ -59,10 +59,10 @@ jobs:
               }
             }
           '''
-          if needle not in s:
-              raise SystemExit("pluginManagement block not found")
           if "compose-compiler-gradle-plugin" not in s:
-              s = s.replace(needle, patch, 1)
+              if marker not in s:
+                  raise SystemExit("pluginManagement block not found")
+              s = s.replace(marker, patch, 1)
           p.write_text(s)
           PY
           echo "=== root build.gradle.kts ==="
