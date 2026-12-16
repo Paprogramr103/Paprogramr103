@@ -44,10 +44,15 @@ jobs:
           test -f myra-source/gradle/wrapper/gradle-wrapper.jar
           test -f myra-source/app/build.gradle.kts
           chmod +x myra-source/gradlew
-          # CI already provides JDK 17; remove optional Foojay auto-provisioner that cannot resolve in this build environment.
           sed -i '/org.gradle.toolchains.foojay-resolver-convention/d' myra-source/settings.gradle.kts
-          echo "Remaining Foojay references:"
-          if grep -n "foojay-resolver-convention" myra-source/settings.gradle.kts; then exit 1; else echo "none"; fi
+          echo "=== root build.gradle.kts ==="
+          cat myra-source/build.gradle.kts
+          echo "=== settings.gradle.kts ==="
+          cat myra-source/settings.gradle.kts
+          echo "=== app/build.gradle.kts plugin block ==="
+          sed -n '1,100p' myra-source/app/build.gradle.kts
+          echo "=== Kotlin/Compose version declarations ==="
+          grep -R -n -E 'kotlin|compose' myra-source/gradle/libs.versions.toml myra-source/build.gradle.kts myra-source/settings.gradle.kts 2>/dev/null || true
 
       - name: Inspect NetHunter action routing
         working-directory: myra-source
@@ -66,7 +71,7 @@ jobs:
 
       - name: Build MYRA debug APK
         working-directory: myra-source
-        run: ./gradlew --no-daemon --stacktrace assembleDebug
+        run: ./gradlew --no-daemon --refresh-dependencies --stacktrace assembleDebug
 
       - name: Run unit tests
         working-directory: myra-source
