@@ -7,6 +7,7 @@ on:
       - "myra (7).zip"
       - ".github/workflows/android.yml"
       - ".github/scripts/patch_myra_source.py"
+      - ".github/scripts/unify_brain_modes.py"
   pull_request:
     branches: [main, myra-7-recovery]
     paths:
