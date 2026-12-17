@@ -81,6 +81,29 @@ jobs:
           echo "=== Tests covering core systems ==="
           grep -R -n -i -E 'memory|consent|mode|gemini|termux|toolregistry|phone|executor' app/src/test 2>/dev/null | head -350 || true
 
+      - name: Inspect actual core implementation code (not keyword-only audit)
+        working-directory: myra-source
+        run: |
+          set -e
+          for f in \
+            app/src/main/java/com/myra/assistant/viewmodel/coordinators/AssistantBrainCoordinator.kt \
+            app/src/main/java/com/myra/assistant/data/repository/MemoryRepository.kt \
+            app/src/main/java/com/myra/assistant/dev/TermuxDevBridge.kt \
+            app/src/main/java/com/myra/assistant/dev/TermuxExecutionController.kt \
+            app/src/main/java/com/myra/assistant/ai/GeminiLiveClient.kt \
+            app/src/main/java/com/myra/assistant/ai/tools/ToolRegistry.kt; do
+            if [ -f "$f" ]; then
+              echo "===== SOURCE: $f ====="
+              sed -n '1,260p' "$f"
+            else
+              echo "===== MISSING SOURCE: $f ====="
+            fi
+          done
+          echo "===== MODE DEFINITIONS / ROUTING FILES ====="
+          find app/src/main/java/com/myra/assistant -type f -name '*.kt' -print0 | xargs -0 grep -l -iE 'enum class .*Mode|sealed class .*Mode|class .*ModeRouter|object .*ModeRouter|class ToolRegistry|object ToolRegistry' | sort || true
+          echo "===== FOCUSED TEST FILES ====="
+          find app/src/test -type f -name '*.kt' | grep -iE 'Memory|Brain|Mode|Gemini|Termux|Tool|Phone' | sort || true
+
       - name: Generate local debug keystore
         working-directory: myra-source
         run: |
