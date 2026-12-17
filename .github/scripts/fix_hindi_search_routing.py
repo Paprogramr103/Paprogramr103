@@ -37,6 +37,30 @@ elif source.count(old) == 1:
 else:
     raise SystemExit(f"Planner search routing anchor mismatch: {source.count(old)} matches")
 
+main_vm = root / "app/src/main/java/com/myra/assistant/viewmodel/MainViewModel.kt"
+vm_source = main_vm.read_text(encoding="utf-8")
+vm_old = '''        if (lower.contains("aaj ki khabar") ||
+            cleaned.contains("आज की खबर") ||
+'''
+vm_new = '''        if (lower.contains("aaj ki khabar") ||
+            lower.contains("news") || lower.contains("headlines") ||
+            lower.contains("khabar") || lower.contains("search") ||
+            lower.contains("browser") || lower.contains("sarch") ||
+            cleaned.contains("आज का न्यूज़") || cleaned.contains("आज का न्यूज") ||
+            cleaned.contains("न्यूज़") || cleaned.contains("न्यूज") ||
+            cleaned.contains("सर्च") || cleaned.contains("ब्राउज़र") ||
+            cleaned.contains("ब्राउजर") || cleaned.contains("खोज") ||
+            cleaned.contains("ढूंढ") || cleaned.contains("ढूँढ") ||
+            cleaned.contains("आज की खबर") ||
+'''
+if vm_new not in vm_source:
+    if vm_source.count(vm_old) != 1:
+        raise SystemExit(f"MainViewModel explicit-brain intent anchor mismatch: {vm_source.count(vm_old)}")
+    main_vm.write_text(vm_source.replace(vm_old, vm_new, 1), encoding="utf-8")
+    print("Home/Live chat now routes Hindi News and browser-search intents to the real tool planner before Gemini Live.")
+else:
+    print("MainViewModel explicit-brain intent routing already patched.")
+
 test = root / "app/src/test/java/com/myra/assistant/Phase25HindiSearchRoutingTest.kt"
 test.parent.mkdir(parents=True, exist_ok=True)
 test.write_text(r'''package com.myra.assistant
