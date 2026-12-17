@@ -113,15 +113,11 @@ jobs:
               p = Path(settings_name)
               if p.exists():
                   s = p.read_text()
-                  import re
-                  s2 = re.sub(
-                      r"(?m)^\\s*id\\([\\"']org\\.gradle\\.toolchains\\.foojay-resolver-convention[\\"']\\)\\s+version\\s+[\\"']1\\.0\\.0[\\"']\\s*\\n",
-                      "",
-                      s,
-                  )
-                  if s2 == s and "foojay-resolver-convention" in s:
+                  lines = s.splitlines(keepends=True)
+                  filtered = [line for line in lines if "org.gradle.toolchains.foojay-resolver-convention" not in line]
+                  if len(filtered) == len(lines) and "foojay-resolver-convention" in s:
                       raise SystemExit("Found Foojay plugin declaration but could not safely remove it")
-                  p.write_text(s2)
+                  p.write_text("".join(filtered))
 
           # Existing tests are left untouched until their actual consent assumptions are audited.
           PY
