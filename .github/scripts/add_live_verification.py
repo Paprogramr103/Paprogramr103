@@ -52,7 +52,7 @@ replace_once("app/src/main/java/com/myra/assistant/ai/tools/AssistantPlanner.kt"
                 val q = clause.replace(
                     Regex("""(?i)\\b(memory|recall|what|do|you|remember|kya|yaad|hai|search|mere|baare|me)\\b|मेरे|बारे|में|क्या|याद|है|रखा|रखते"""),
                     " ",
-                ).trim().replace(Regex("\\\\s+"), " ")
+                ).replace(Regex("[^\\\\p{L}\\\\p{N}]+"), " ").trim().replace(Regex("\\\\s+"), " ")
                 PlannedStep(PlannedTaskKind.SEARCH_MEMORY, "Search AI Memory", q)
             }
 ''')
