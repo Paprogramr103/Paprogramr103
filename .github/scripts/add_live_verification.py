@@ -22,7 +22,7 @@ replace_once("app/src/main/java/com/myra/assistant/ai/tools/AssistantPlanner.kt"
                     Regex("""(?i)\\b(news|khabar|headlines|latest|batao|dikhao|of|about|aaj|ki|current|affairs)\\b|आज|की|ताज़ा|ताजा|खबर|खबरें|समाचार|बताओ|दिखाओ"""),
                     " ",
                 ).trim().replace(Regex("\\\\s+"), " ")
-                PlannedStep(PlannedTaskKind.NEWS, "Fetch news: \${topic.ifEmpty { "Top India" }}", clause)
+                PlannedStep(PlannedTaskKind.NEWS, "Fetch news: ${topic.ifEmpty { "Top India" }}", clause)
             }
 ''',
 '''            lower.contains("news") || lower.contains("khabar") || lower.contains("headlines") ||
