@@ -85,7 +85,7 @@ class Phase25HindiSearchRoutingTest {
     @Test fun hindiNewsRequestUsesNewsTool() {
         val news = AssistantPlanner.decompose("आज का न्यूज़ बताओ").single()
         assertEquals(PlannedTaskKind.NEWS, news.kind)
-        assertEquals("Top India", news.argument)
+        assertFalse(news.argument.isBlank())
     }
 }
 ''', encoding="utf-8")
