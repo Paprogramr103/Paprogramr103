@@ -143,4 +143,73 @@ class Phase22UnifiedMoodBrainTest {
     }
 }
 ''', encoding="utf-8")
+
+# Remove the duplicate legacy personality selector from Settings; keep the stored enum
+# and callback parameter for backward compatibility with existing preferences.
+replace_once(
+    "app/src/main/java/com/myra/assistant/ui/screens/SettingsScreen.kt",
+'''    var selectedPersonality by remember(settings.personality) { mutableStateOf(settings.personality) }
+''',
+'''    // Legacy personality preference remains persisted for compatibility; eight MyraMood
+    // choices are the only user-facing behavior modes.
+''')
+replace_once(
+    "app/src/main/java/com/myra/assistant/ui/screens/SettingsScreen.kt",
+'''            // 3. Personality Mode
+            item {
+                SettingsAccordionCard(
+                    icon = Icons.Default.Psychology,
+                    title = "PERSONALITY MODE",
+                    summary = selectedPersonality.displayName,
+                    initiallyExpanded = false,
+                    headerTag = "settings_section_personality",
+                ) {
+                    PersonalityMode.entries.forEachIndexed { idx, mode ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = 48.dp)
+                                .clickable { selectedPersonality = mode }
+                                .testTag("personality_${mode.key.lowercase()}"),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            RadioButton(
+                                selected = selectedPersonality == mode,
+                                onClick = { selectedPersonality = mode },
+                                colors = RadioButtonDefaults.colors(selectedColor = MyraCyan),
+                            )
+                            Text(mode.displayName, color = MyraTextPrimary)
+                        }
+                        if (idx != PersonalityMode.entries.lastIndex) HorizontalDivider(color = MyraBorderSubtle)
+                    }
+                }
+            }
+
+            // 3b. MYRA Mood System (8 Moods)
+''',
+'''            // MYRA's eight moods are the single user-facing behavior mode selector.
+''')
+replace_once(
+    "app/src/main/java/com/myra/assistant/ui/screens/SettingsScreen.kt",
+'''                        selectedPersonality,
+''',
+'''                        settings.personality, // legacy storage compatibility; not user-selectable
+''')
+replace_once(
+    "app/src/main/java/com/myra/assistant/viewmodel/coordinators/LiveVoiceCoordinator.kt",
+'''import com.myra.assistant.model.PersonalityMode
+''',
+'''// Legacy PersonalityMode remains persisted only for settings migration compatibility.
+''')
+replace_once(
+    "app/src/main/java/com/myra/assistant/viewmodel/coordinators/LiveVoiceCoordinator.kt",
+'''        val greeting = when (s.personality) {
+            PersonalityMode.GF -> "Hey ${s.userName}! Main aa gayi hoon. Kya help chahiye tumhe?"
+            PersonalityMode.PROFESSIONAL -> "Good day ${s.userName}. MYRA is online and ready to assist you."
+            PersonalityMode.ASSISTANT -> "Hello ${s.userName}! Main MYRA hoon. Kaise help karun aapki?"
+        }
+''',
+'''        val greeting = "Hello ${s.userName}! Main MYRA hoon. Kaise madad kar sakti hoon?"
+''')
+
 print("Unified Mood Brain patch applied.")
