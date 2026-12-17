@@ -76,6 +76,9 @@ jobs:
       - name: Fix and verify live News, Memory Recall, Aoede and Termux result paths
         run: python3 .github/scripts/add_live_verification.py myra-source
 
+      - name: Fix Hindi and Hinglish browser-search routing
+        run: python3 .github/scripts/fix_hindi_search_routing.py myra-source
+
       - name: Add verified execution, consent-first automation and personal-assistance reporting
         run: python3 .github/scripts/add_professional_systems.py myra-source
 
