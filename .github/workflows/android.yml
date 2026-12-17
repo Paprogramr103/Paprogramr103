@@ -6,6 +6,7 @@ on:
     paths:
       - "myra (7).zip"
       - ".github/workflows/android.yml"
+      - ".github/scripts/patch_myra_source.py"
   pull_request:
     branches: [main, myra-7-recovery]
     paths:
