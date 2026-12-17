@@ -134,17 +134,25 @@ replace_once("app/src/main/java/com/myra/assistant/data/repository/MemoryReposit
         .replace(Regex("\\\\s+"), " ")
 """)
 
-replace_once("app/src/main/java/com/myra/assistant/ai/tools/AssistantPlanner.kt",
-"""            lower.startsWith("remember ") || lower.startsWith("yaad rakho") || clause.startsWith("याद रखो") -> {
-                val body = clause.replace(Regex(\"\"\"(?i)^(remember|yaad\\\\s+rakho|याद\\\\s+रखो)\\\\s*(that|ki|कि)?\\\\s*\"\"\"), "").trim()
-""",
-"""            lower.startsWith("remember ") || lower.startsWith("yaad rakho") || lower.startsWith("yaad rakhna") ||
-                clause.startsWith("याद रखो") || clause.startsWith("याद रखना") -> {
-                val body = clause.replace(
-                    Regex(\"\"\"(?i)^(remember|yaad\\\\s+rakh(?:o|na)|याद\\\\s+रख(?:ो|ना))\\\\s*(that|ki|कि)?\\\\s*\"\"\"),
-                    "",
-                ).trim()
-""")
+planner_file = root / "app/src/main/java/com/myra/assistant/ai/tools/AssistantPlanner.kt"
+planner_source = planner_file.read_text(encoding="utf-8")
+old_condition = '            lower.startsWith("remember ") || lower.startsWith("yaad rakho") || clause.startsWith("याद रखो") -> {'
+new_condition = '            lower.startsWith("remember ") || lower.startsWith("yaad rakho") || lower.startsWith("yaad rakhna") ||'
+new_condition += '\n                clause.startsWith("याद रखो") || clause.startsWith("याद रखना") -> {'
+if new_condition not in planner_source:
+    if old_condition not in planner_source:
+        raise SystemExit("Patch precondition failed for AssistantPlanner remember condition")
+    planner_lines = planner_source.splitlines()
+    line_index = planner_lines.index(old_condition)
+    planner_lines[line_index] = new_condition.splitlines()[0]
+    planner_lines.insert(line_index + 1, new_condition.splitlines()[1])
+    planner_lines[line_index + 2:line_index + 3] = [
+        '                val body = clause.replace(',
+        '                    Regex("""(?i)^(remember|yaad\\s+rakh(?:o|na)|याद\\s+रख(?:ो|ना))\\s*(that|ki|कि)?\\s*"""),',
+        '                    "",',
+        '                ).trim()',
+    ]
+    planner_file.write_text("\n".join(planner_lines) + "\n", encoding="utf-8")
 
 replace_once("app/src/main/java/com/myra/assistant/ai/ToolRegistry.kt",
 """    fun toAppCommand(functionName: String, args: JSONObject): AppCommand? {
