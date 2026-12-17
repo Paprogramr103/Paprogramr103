@@ -107,6 +107,22 @@ jobs:
           )
           p.write_text(s)
 
+          # CI already installs and pins JDK 17. Foojay toolchain resolver is not
+          # needed here and can make configuration fail before any tests run.
+          for settings_name in ("settings.gradle.kts", "settings.gradle"):
+              p = Path(settings_name)
+              if p.exists():
+                  s = p.read_text()
+                  import re
+                  s2 = re.sub(
+                      r"(?m)^\\s*id\\([\\"']org\\.gradle\\.toolchains\\.foojay-resolver-convention[\\"']\\)\\s+version\\s+[\\"']1\\.0\\.0[\\"']\\s*\\n",
+                      "",
+                      s,
+                  )
+                  if s2 == s and "foojay-resolver-convention" in s:
+                      raise SystemExit("Found Foojay plugin declaration but could not safely remove it")
+                  p.write_text(s2)
+
           # Existing tests are left untouched until their actual consent assumptions are audited.
           PY
 
