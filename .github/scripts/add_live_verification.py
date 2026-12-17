@@ -50,7 +50,7 @@ replace_once("app/src/main/java/com/myra/assistant/ai/tools/AssistantPlanner.kt"
                 clause.contains("क्या याद है") || clause.contains("क्या याद रख") ||
                 clause.contains("मेरे बारे में क्या") -> {
                 val q = clause.replace(
-                    Regex("""(?i)\\b(memory|recall|what|do|you|remember|kya|yaad|hai|search|mere|baare|me)\\b|मेरे|बारे|में|क्या|याद|है|रखा|रखते"""),
+                    Regex("""(?i)\\b(memory|recall|what|do|you|remember|about|kya|yaad|hai|search|mere|baare|me)\\b|मेरे|बारे|में|क्या|याद|है|रखा|रखते"""),
                     " ",
                 ).replace(Regex("[^\\\\p{L}\\\\p{N}]+"), " ").trim().replace(Regex("\\\\s+"), " ")
                 PlannedStep(PlannedTaskKind.SEARCH_MEMORY, "Search AI Memory", q)
