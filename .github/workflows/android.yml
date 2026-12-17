@@ -67,18 +67,36 @@ jobs:
           echo "=== Termux integration tests ==="
           find app/src/test -type f -name '*.kt' -print0 | xargs -0 grep -n -i -E 'termux|terminal|workspace' || true
 
+      - name: Audit AI Brain, Memory, Modes, Gemini and phone tools
+        working-directory: myra-source
+        run: |
+          echo "=== Brain / Memory / consent / persistence ==="
+          grep -R -n -i -E 'memory|consent|remember|forget|conversation|brain' app/src/main/java/com/myra/assistant | head -350 || true
+          echo "=== Modes / router / tool registry / executors ==="
+          grep -R -n -i -E 'mode|router|toolregistry|tool.*executor|execute.*tool|dispatch' app/src/main/java/com/myra/assistant | head -400 || true
+          echo "=== Gemini connection lifecycle ==="
+          grep -R -n -i -E 'gemini|websocket|connecting|connected|reconnect|retry|heartbeat|close\(' app/src/main/java/com/myra/assistant | head -400 || true
+          echo "=== Phone control / permissions / action handlers ==="
+          grep -R -n -i -E 'AccessibilityService|ACTION_CALL|ACTION_DIAL|sendTextMessage|startActivity|Permission|Torch|Bluetooth|Location|WhatsApp|YouTube' app/src/main/java/com/myra/assistant | head -400 || true
+          echo "=== Tests covering core systems ==="
+          grep -R -n -i -E 'memory|consent|mode|gemini|termux|toolregistry|phone|executor' app/src/test 2>/dev/null | head -350 || true
+
       - name: Generate local debug keystore
         working-directory: myra-source
         run: |
           keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
 
-      - name: Build MYRA debug APK
-        working-directory: myra-source
-        run: ./gradlew --no-daemon --refresh-dependencies --stacktrace assembleDebug
-
       - name: Run unit tests
         working-directory: myra-source
         run: ./gradlew --no-daemon testDebugUnitTest
+
+      - name: Run Android lint
+        working-directory: myra-source
+        run: ./gradlew --no-daemon lintDebug
+
+      - name: Build MYRA debug APK
+        working-directory: myra-source
+        run: ./gradlew --no-daemon --refresh-dependencies --stacktrace assembleDebug
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
