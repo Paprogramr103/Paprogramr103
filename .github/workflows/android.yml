@@ -59,6 +59,9 @@ jobs:
       - name: Apply reviewed MYRA 7 source hardening patches
         run: python3 .github/scripts/patch_myra_source.py myra-source
 
+      - name: Unify legacy personality presets under the eight-mode Brain
+        run: python3 .github/scripts/unify_brain_modes.py myra-source
+
       - name: Audit Termux bridge and workspace wiring
         working-directory: myra-source
         run: |
