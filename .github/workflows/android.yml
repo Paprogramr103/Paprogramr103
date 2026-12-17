@@ -60,6 +60,9 @@ jobs:
           echo "=== Kotlin/Compose version declarations ==="
           grep -R -n -E 'kotlin|compose' myra-source/gradle/libs.versions.toml myra-source/build.gradle.kts myra-source/settings.gradle.kts 2>/dev/null || true
 
+      - name: Fix Hindi Weather routing and remove silent default city
+        run: python3 .github/scripts/fix_weather_routing.py myra-source
+
       - name: Apply reviewed MYRA 7 source hardening patches
         run: python3 .github/scripts/patch_myra_source.py myra-source
 
