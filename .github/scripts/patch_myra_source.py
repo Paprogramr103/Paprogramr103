@@ -168,6 +168,188 @@ replace_once("app/src/main/java/com/myra/assistant/ai/ToolRegistry.kt",
         return when (functionName) {
 """)
 
+controller_file = root / "app/src/main/java/com/myra/assistant/dev/TermuxExecutionController.kt"
+controller_source = controller_file.read_text(encoding="utf-8")
+if "// Publish RUNNING before dispatch" not in controller_source:
+    start = controller_source.index("    private fun startExecutionNow(item: QueuedExecution): TermuxExecRecord {")
+    end = controller_source.index("    private fun launchWatchdog(", start)
+    replacement = """    private fun startExecutionNow(item: QueuedExecution): TermuxExecRecord {
+        val ready = item.readyPlan
+        val current = findRecord(item.executionId) ?: TermuxExecRecord(
+            id = item.executionId,
+            timestampMs = clockMs(),
+            command = item.rawCommand,
+            purpose = ready.purpose,
+            workingDir = ready.workingDir,
+            category = ready.category,
+            status = "Starting",
+            dispatched = false,
+        )
+
+        val envNow = _state.value.envStatus
+        if (ready.mode == TermuxExecutionMode.VISIBLE_TERMUX) {
+            appendLine(
+                item.executionId,
+                TerminalLineKind.INFO,
+                "Visible Termux Mode: dispatching to Termux RunCommandService requesting a foreground session (EXTRA_BACKGROUND=false, SESSION_ACTION=0). MYRA cannot verify whether the command is visibly rendered inside Termux's PTY.",
+            )
+        }
+
+        // Publish RUNNING before dispatch: a very short Termux command can return its
+        // PendingIntent callback before startService() returns to this method.
+        val startedAt = clockMs()
+        executionStartClock[item.executionId] = startedAt
+        val watchdogMs = timeoutOverrideMs ?: ready.timeoutMs
+        executionTimeouts[item.executionId] = watchdogMs
+        val runningNote = when (ready.mode) {
+            TermuxExecutionMode.MYRA_TERMINAL -> "Running via Termux RunCommandService; awaiting callback output..."
+            TermuxExecutionMode.BACKGROUND_MODE -> "Running silently in Termux background; awaiting callback output..."
+            TermuxExecutionMode.VISIBLE_TERMUX -> "Dispatched to RunCommandService (foreground session requested; PTY visibility unverified); awaiting callback..."
+        }
+        val runningRec = current.copy(
+            stage = ExecutionStage.RUNNING,
+            status = if (ready.mode == TermuxExecutionMode.VISIBLE_TERMUX) {
+                "Dispatched to RunCommandService (foreground requested; PTY visibility unverified)"
+            } else {
+                "Running in " + ready.mode.displayName
+            },
+            dispatched = true,
+            progressNote = runningNote,
+        )
+        upsertRecord(runningRec)
+        appendLine(item.executionId, TerminalLineKind.STAGE, "[" + item.executionId + "] Stage: RUNNING (" + runningNote + ")")
+        val narrationStart = if (ready.mode == TermuxExecutionMode.VISIBLE_TERMUX) {
+            "Dispatched '" + item.rawCommand + "' to Termux RunCommandService requesting a foreground session (live PTY visibility inside Termux is unverified)."
+        } else {
+            "Running '" + item.rawCommand + "'..."
+        }
+        appendNarration(narrationStart, ExecutionStage.RUNNING)
+
+        val dispatchResult = runCatching { intentDispatcher(ready.intent) }.getOrElse { Result.failure(it) }
+        if (dispatchResult.isFailure) {
+            // If a callback already completed the record, never overwrite that terminal result.
+            val latest = findRecord(item.executionId)
+            if (latest?.stage?.isTerminal == true) return latest
+
+            executionNonces.remove(item.executionId)
+            executionChains.remove(item.executionId)
+            executionTimeouts.remove(item.executionId)
+            executionStartClock.remove(item.executionId)
+            activeWatchdogs.remove(item.executionId)?.cancel()
+            val cause = dispatchResult.exceptionOrNull()
+            val errMsg = when {
+                !envNow.termuxInstalled && cause is SecurityException ->
+                    "RUN_COMMAND permission denied or Termux not installed: " + cause.message
+                cause is SecurityException ->
+                    "Android denied Termux RUN_COMMAND permission: " + cause.message + ". Grant com.termux.permission.RUN_COMMAND in Android App Settings."
+                else ->
+                    "Failed to dispatch command to Termux RunCommandService: " + (cause?.message ?: "Unknown IPC error")
+            }
+            val failed = (latest ?: runningRec).copy(
+                stage = ExecutionStage.FAILED,
+                status = errMsg,
+                dispatched = false,
+                errorDetails = errMsg,
+                progressNote = "Dispatch failed",
+                finalSummary = errMsg,
+            )
+            finishAndPump(item.executionId, failed)
+            appendLine(item.executionId, TerminalLineKind.ERROR, errMsg)
+            appendNarration(errMsg, ExecutionStage.FAILED)
+            return failed
+        }
+
+        // A fast callback may have completed the record synchronously during dispatch.
+        val latest = findRecord(item.executionId)
+        if (latest?.stage?.isTerminal == true) return latest
+        launchWatchdog(item.executionId, delayMs = watchdogMs, totalBudgetMs = watchdogMs)
+        return latest ?: runningRec
+    }
+
+"""
+    controller_file.write_text(
+        controller_source[:start] + replacement + controller_source[end:],
+        encoding="utf-8",
+    )
+
+termux_test_file = root / "app/src/test/java/com/myra/assistant/Phase21TermuxCallbackRaceTest.kt"
+termux_test_file.parent.mkdir(parents=True, exist_ok=True)
+termux_test_file.write_text(r'''package com.myra.assistant
+
+import android.app.Application
+import android.app.PendingIntent
+import android.content.Intent
+import android.os.Bundle
+import androidx.test.core.app.ApplicationProvider
+import com.myra.assistant.dev.ExecutionStage
+import com.myra.assistant.dev.TermuxCommandResultReceiver
+import com.myra.assistant.dev.TermuxDevBridge
+import com.myra.assistant.dev.TermuxExecutionCallbackBus
+import com.myra.assistant.dev.TermuxExecutionController
+import com.myra.assistant.dev.TermuxExecutionStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
+class Phase21TermuxCallbackRaceTest {
+
+    @Test
+    fun fastTermuxCallbackIsNotOverwrittenByLateRunningState() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        TermuxExecutionCallbackBus.unregister()
+        TermuxExecutionCallbackBus.clearInMemoryPendingForTests()
+        TermuxExecutionStore.clearAll(app)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+        val controller = TermuxExecutionController(
+            termuxBridge = TermuxDevBridge(app),
+            scope = scope,
+            intentDispatcher = { commandIntent ->
+                val callback = commandIntent.getParcelableExtra(
+                    TermuxDevBridge.EXTRA_PENDING_INTENT,
+                    PendingIntent::class.java,
+                )!!
+                val result = Bundle().apply {
+                    putString(TermuxDevBridge.RESULT_KEY_STDOUT, "instant result")
+                    putInt(TermuxDevBridge.RESULT_KEY_EXIT_CODE, 0)
+                }
+                callback.send(
+                    app,
+                    0,
+                    Intent().putExtra(TermuxDevBridge.EXTRA_RESULT_BUNDLE, result),
+                )
+                Result.success("Dispatched")
+            },
+            timeoutOverrideMs = 10_000L,
+        )
+
+        try {
+            val submitted = controller.submitCommand(
+                rawCommand = "python3 --version",
+                optInEnabled = true,
+            )
+            val finalRecord = controller.state.value.executions.first { it.id == submitted.id }
+            assertEquals(ExecutionStage.COMPLETED, finalRecord.stage)
+            assertEquals(0, finalRecord.exitCode)
+            assertEquals("instant result", finalRecord.stdout)
+        } finally {
+            controller.release()
+            scope.cancel()
+            TermuxExecutionCallbackBus.unregister()
+            TermuxExecutionCallbackBus.clearInMemoryPendingForTests()
+            TermuxExecutionStore.clearAll(app)
+        }
+    }
+}
+''', encoding="utf-8")
+
 test_file = root / "app/src/test/java/com/myra/assistant/Phase21BrainHardeningTest.kt"
 test_file.parent.mkdir(parents=True, exist_ok=True)
 test_file.write_text(r'''package com.myra.assistant
