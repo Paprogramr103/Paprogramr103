@@ -12,6 +12,7 @@ on:
       - ".github/scripts/add_professional_systems.py"
       - ".github/scripts/audit_defensive_security.py"
       - ".github/scripts/fix_weather_routing.py"
+      - ".github/scripts/fix_hindi_search_routing.py"
   pull_request:
     branches: [main, myra-7-recovery]
     paths:
