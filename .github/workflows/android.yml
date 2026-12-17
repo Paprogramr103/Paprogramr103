@@ -178,7 +178,10 @@ jobs:
       - name: Persist verified source fixes into myra (7).zip
         run: |
           cd myra-source
-          zip -qr ../myra7-updated.zip .
+          # Keep generated build outputs/caches out of the source archive.
+          # They inflate the ZIP beyond GitHub's 100 MB per-file limit.
+          zip -qr ../myra7-updated.zip . \
+            -x '*/build/*' '*/.gradle/*' '.gradle/*' '*/debug.keystore' 'debug.keystore'
           cd ..
           cp myra7-updated.zip "myra (7).zip"
           if git diff --quiet -- "myra (7).zip"; then
