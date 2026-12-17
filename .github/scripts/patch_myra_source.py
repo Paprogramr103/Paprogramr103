@@ -288,6 +288,26 @@ if new_hindi not in main_vm_source:
     main_vm_source = main_vm_source.replace(old_hindi, new_hindi, 1)
 main_vm_file.write_text(main_vm_source, encoding="utf-8")
 
+replace_once("app/src/test/java/com/myra/assistant/Phase20TermuxDualTerminalTest.kt",
+"""            val mapped = ToolRegistry.toAppCommand(def.name, JSONObject())
+""",
+"""            val args = JSONObject()
+            def.requiredParams.forEach { key ->
+                args.put(key, if (def.parameters[key]?.first == "BOOLEAN") true else "test")
+            }
+            val mapped = ToolRegistry.toAppCommand(def.name, args)
+""")
+
+replace_once("app/src/test/java/com/myra/assistant/Phase19FinalMasterVerificationTest.kt",
+"""            val mapped = ToolRegistry.toAppCommand(def.name, JSONObject())
+""",
+"""            val args = JSONObject()
+            def.requiredParams.forEach { key ->
+                args.put(key, if (def.parameters[key]?.first == "BOOLEAN") true else "test")
+            }
+            val mapped = ToolRegistry.toAppCommand(def.name, args)
+""")
+
 termux_test_file = root / "app/src/test/java/com/myra/assistant/Phase21TermuxCallbackRaceTest.kt"
 termux_test_file.parent.mkdir(parents=True, exist_ok=True)
 termux_test_file.write_text(r'''package com.myra.assistant
