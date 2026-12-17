@@ -2,7 +2,7 @@ name: MYRA Android Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, myra-5-recovery]
     paths:
       - "myra (5).zip"
       - ".github/workflows/android.yml"
@@ -46,6 +46,12 @@ jobs:
           chmod +x myra-source/gradlew
           # CI already provides JDK 17; remove optional Foojay auto-provisioner that cannot resolve in this build environment.
           sed -i '/org.gradle.toolchains.foojay-resolver-convention/d' myra-source/settings.gradle.kts
+          echo "=== ROOT BUILD PLUGINS ==="
+          sed -n '1,100p' myra-source/build.gradle.kts
+          echo "=== SETTINGS PLUGINS/REPOSITORIES ==="
+          sed -n '1,140p' myra-source/settings.gradle.kts
+          echo "=== APP BUILD PLUGINS ==="
+          sed -n '1,100p' myra-source/app/build.gradle.kts
           echo "Remaining Foojay references:"
           if grep -n "foojay-resolver-convention" myra-source/settings.gradle.kts; then exit 1; else echo "none"; fi
 
@@ -58,6 +64,10 @@ jobs:
           grep -R -n -C 3 "OPEN_NETHUNTER_WIZARD" app/src/main/java || true
           echo "=== action type declarations ==="
           grep -R -n -E "enum class .*Action|sealed.*Action" app/src/main/java || true
+
+      - name: Verify Gradle plugin resolution
+        working-directory: myra-source
+        run: ./gradlew --no-daemon --stacktrace help
 
       - name: Generate local debug keystore
         working-directory: myra-source
