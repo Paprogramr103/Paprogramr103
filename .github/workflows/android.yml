@@ -104,6 +104,19 @@ jobs:
           echo "===== FOCUSED TEST FILES ====="
           find app/src/test -type f -name '*.kt' | grep -iE 'Memory|Brain|Mode|Gemini|Termux|Tool|Phone' | sort || true
 
+      - name: Package extracted source for implementation audit
+        working-directory: myra-source
+        run: |
+          zip -qr ../MYRA-source-audit.zip . -x '**/.gradle/**' '**/build/**' '**/.git/**'
+
+      - name: Upload extracted source audit snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: MYRA-source-audit
+          path: MYRA-source-audit.zip
+          if-no-files-found: error
+          retention-days: 7
+
       - name: Generate local debug keystore
         working-directory: myra-source
         run: |
