@@ -19,7 +19,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -180,3 +180,17 @@ jobs:
           path: myra-source/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish direct APK download in GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          APK="$(find myra-source/app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          test -n "$APK"
+          TAG="myra-build-${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" "$APK#MYRA APK" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "MYRA Build ${GITHUB_RUN_NUMBER}" \
+            --notes "Automated debug APK built from commit ${GITHUB_SHA}. Install only on a trusted test device." \
+            --target "$GITHUB_SHA" \
+            --latest
