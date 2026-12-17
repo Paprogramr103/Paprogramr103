@@ -134,6 +134,25 @@ jobs:
           echo "=== News and web search call sites ==="
           grep -R -n -E 'fetchNews|Google News|News|searchWeb|RSS|news' app/src/main/java/com/myra/assistant | head -240 || true
 
+      - name: Export source files for feature-level audit
+        working-directory: myra-source
+        run: |
+          mkdir -p ../myra-audit
+          cp app/src/main/java/com/myra/assistant/model/MyraModels.kt ../myra-audit/
+          cp app/src/main/java/com/myra/assistant/viewmodel/MainViewModel.kt ../myra-audit/
+          cp app/src/main/java/com/myra/assistant/viewmodel/coordinators/AssistantBrainCoordinator.kt ../myra-audit/
+          cp app/src/main/java/com/myra/assistant/viewmodel/coordinators/DevStudioCoordinator.kt ../myra-audit/
+          find app/src/main/java/com/myra/assistant -type f | grep -Ei 'Termux|News|Feed|Search|Brain|Coordinator' | sort > ../myra-audit/source-index.txt
+          grep -R -n -E 'news|rss|articleUrl|article_url|searchWeb|fetchNews' app/src/main/java/com/myra/assistant > ../myra-audit/news-wiring.txt || true
+          grep -R -n -E 'stdout|stderr|exitCode|ProcessBuilder|ACTION_RUN_COMMAND|RUN_COMMAND' app/src/main/java/com/myra/assistant/dev app/src/main/java/com/myra/assistant/viewmodel/coordinators/DevStudioCoordinator.kt > ../myra-audit/termux-wiring.txt || true
+
+      - name: Upload source audit snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: MYRA-source-audit
+          path: myra-audit/**
+          if-no-files-found: error
+          retention-days: 7
       - name: Generate local debug keystore
         working-directory: myra-source
         run: |
@@ -150,10 +169,12 @@ jobs:
         run: ./gradlew --no-daemon :app:lintDebug
 
       - name: Build MYRA debug APK after tests and lint
+        if: ${{ vars.MYRA_FEATURES_READY == 'true' }}
         working-directory: myra-source
         run: ./gradlew --no-daemon --stacktrace :app:assembleDebug
 
       - name: Record APK checksum and test summary
+        if: ${{ vars.MYRA_FEATURES_READY == 'true' }}
         working-directory: myra-source
         run: |
           APK="app/build/outputs/apk/debug/app-debug.apk"
@@ -164,6 +185,7 @@ jobs:
           if [ -f app/build/reports/lint-results-debug.txt ]; then cat app/build/reports/lint-results-debug.txt; fi
 
       - name: Upload debug APK and verification reports
+        if: ${{ vars.MYRA_FEATURES_READY == 'true' }}
         uses: actions/upload-artifact@v4
         with:
           name: MYRA-debug-apk-and-reports
