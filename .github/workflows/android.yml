@@ -9,7 +9,8 @@ on:
       - ".github/scripts/patch_myra_source.py"
       - ".github/scripts/unify_brain_modes.py"
       - ".github/scripts/add_live_verification.py"
-      - ".github/scripts/add_professional_systems.py"\n      - ".github/scripts/audit_defensive_security.py"
+      - ".github/scripts/add_professional_systems.py"
+      - ".github/scripts/audit_defensive_security.py"
   pull_request:
     branches: [main, myra-7-recovery]
     paths:
@@ -71,7 +72,10 @@ jobs:
       - name: Add verified execution, consent-first automation and personal-assistance reporting
         run: python3 .github/scripts/add_professional_systems.py myra-source
 
-      - name: Verify existing Advanced Security Guardian defensive modules and wiring\n        run: python3 .github/scripts/audit_defensive_security.py myra-source\n\n      - name: Audit Termux bridge and workspace wiring
+      - name: Verify existing Advanced Security Guardian defensive modules and wiring
+        run: python3 .github/scripts/audit_defensive_security.py myra-source
+
+      - name: Audit Termux bridge and workspace wiring
         working-directory: myra-source
         run: |
           echo "=== Termux-related source files ==="
