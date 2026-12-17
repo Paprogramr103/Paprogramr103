@@ -74,7 +74,7 @@ replace_once("app/src/main/java/com/myra/assistant/ai/tools/WebSearchAndNewsTool
                     toolName = "News",
                     title = "No Headlines — $displayLabel",
                     summary = "The live feed returned no parsed headlines. Open Google News to continue; MYRA will not invent headlines.",
-                    links = listOf(AiToolLink("Open Google News — $displayLabel", url, source = "Google News")),
+                    links = listOf(AiToolLink("Open Google News — $displayLabel", "https://news.google.com/home?hl=$hl&gl=IN", source = "Google News")),
                     isLiveNetwork = false,
                 )
 ''')
