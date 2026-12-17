@@ -55,19 +55,17 @@ jobs:
           echo "=== Kotlin/Compose version declarations ==="
           grep -R -n -E 'kotlin|compose' myra-source/gradle/libs.versions.toml myra-source/build.gradle.kts myra-source/settings.gradle.kts 2>/dev/null || true
 
-      - name: Inspect NetHunter action routing
+      - name: Audit Termux bridge and workspace wiring
         working-directory: myra-source
         run: |
-          echo "=== SecurityCoordinator.kt lines 110-165 ==="
-          sed -n '110,165p' app/src/main/java/com/myra/assistant/viewmodel/coordinators/SecurityCoordinator.kt
-          echo "=== OPEN_NETHUNTER_WIZARD references ==="
-          grep -R -n -C 3 "OPEN_NETHUNTER_WIZARD" app/src/main/java || true
-          echo "=== action type declarations ==="
-          grep -R -n -E "enum class .*Action|sealed.*Action" app/src/main/java || true
-
-      - name: Verify Gradle plugin resolution
-        working-directory: myra-source
-        run: ./gradlew --no-daemon --stacktrace help
+          echo "=== Termux-related source files ==="
+          find app/src/main/java -type f | grep -iE 'termux|terminal|workspace|devproject' || true
+          echo "=== Termux bridge references ==="
+          grep -R -n -i -E 'termux|terminal|workspace|dev_project|devproject' app/src/main/java/com/myra/assistant | head -300 || true
+          echo "=== Manifest permissions and services relevant to Termux ==="
+          grep -n -i -E 'INTERNET|FOREGROUND_SERVICE|QUERY_ALL_PACKAGES|termux|service|provider' app/src/main/AndroidManifest.xml || true
+          echo "=== Termux integration tests ==="
+          find app/src/test -type f -name '*.kt' -print0 | xargs -0 grep -n -i -E 'termux|terminal|workspace' || true
 
       - name: Generate local debug keystore
         working-directory: myra-source
