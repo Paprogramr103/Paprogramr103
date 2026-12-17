@@ -79,65 +79,66 @@ jobs:
           )
           p.write_text(s)
 
-          # Privacy-safe defaults: never save a memory unless the user explicitly opts in.
+          # Privacy-safe defaults: memory writes require explicit opt-in.
+          def replace_once(source, old, new, label):
+              if old in source:
+                  return source.replace(old, new, 1)
+              if new in source:
+                  return source
+              raise SystemExit("Could not locate " + label)
+
           p = Path("app/src/main/java/com/myra/assistant/data/preferences/SecureSettingsRepository.kt")
           s = p.read_text()
-          old = "memoryConsentEnabled = prefs.getBoolean(KEY_MEMORY_CONSENT_ENABLED, true),"
-          new = "memoryConsentEnabled = prefs.getBoolean(KEY_MEMORY_CONSENT_ENABLED, false),"
-          if old in s:
-              s = s.replace(old, new, 1)
-          elif new not in s:
-              raise SystemExit("Could not locate Memory consent default in SecureSettingsRepository.kt")
+          s = replace_once(
+              s,
+              "memoryConsentEnabled = prefs.getBoolean(KEY_MEMORY_CONSENT_ENABLED, true),",
+              "memoryConsentEnabled = prefs.getBoolean(KEY_MEMORY_CONSENT_ENABLED, false),",
+              "Memory consent setting default",
+          )
           p.write_text(s)
 
           p = Path("app/src/main/java/com/myra/assistant/data/repository/MemoryRepository.kt")
           s = p.read_text()
-          old = "consentGranted: Boolean = true,"
-          new = "consentGranted: Boolean = false,"
-          if old in s:
-              s = s.replace(old, new, 1)
-          elif new not in s:
-              raise SystemExit("Could not locate MemoryRepository consent default")
+          s = replace_once(
+              s,
+              "consentGranted: Boolean = true,",
+              "consentGranted: Boolean = false,",
+              "MemoryRepository consent parameter default",
+          )
           p.write_text(s)
 
-          # Existing tests that intentionally save data must grant consent explicitly.
+          # Existing test expects a temporary memory to save; make its consent explicit.
           p = Path("app/src/test/java/com/myra/assistant/Phase18AutonomousBrainVisionAndDevTest.kt")
           s = p.read_text()
-          s = s.replace('''            category = "Preference",
-            consentGranted = true,''', '''            category = "Preference",
-            consentGranted = true,''', 1)
-          # Add explicit consent to the two older test saves that relied on the unsafe default.
-          s = s.replace('''            content = "Cab booking note for yesterday",
-            category = "Temporary",''', '''            content = "Cab booking note for yesterday",
-            category = "Temporary",
-            consentGranted = true,''', 1)
-          # The first active save already explicitly grants consent in this source archive.
+          old = 'content = "Cab booking note for yesterday",\n            category = "Temporary",'
+          new = old + '\n            consentGranted = true,'
+          s = replace_once(s, old, new, "Phase18 temporary memory test")
           p.write_text(s)
 
           # Regression test: omitting consent must reject a memory write.
           p = Path("app/src/test/java/com/myra/assistant/Phase4ToolsAndMemoryTest.kt")
           s = p.read_text()
-          test_marker = '    @Test\n    fun `assistant planner decomposes hinglish compound goals`()'
-          regression = '''    @Test
-    fun `memory repository denies saves when consent argument is omitted`() = runBlocking {
-        val context = ApplicationProvider.getApplicationContext<Application>()
-        val db = Room.inMemoryDatabaseBuilder(context, MyraDatabase::class.java)
-            .allowMainThreadQueries()
-            .build()
-        val repo = MemoryRepository(db.aiMemoryDao(), db.missionDao())
-        try {
-            val result = repo.saveMemoryWithDedup("Unapproved note", "This must not be stored by default.")
-            assertFalse(result.saved)
-        } finally {
-            db.close()
-        }
-    }
-
-'''
+          marker = '    @Test\\n    fun `assistant planner decomposes hinglish compound goals`()'
+          regression = (
+              "    @Test\\n"
+              "    fun `memory repository denies saves when consent argument is omitted`() = runBlocking {\\n"
+              "        val context = ApplicationProvider.getApplicationContext<Application>()\\n"
+              "        val db = Room.inMemoryDatabaseBuilder(context, MyraDatabase::class.java)\\n"
+              "            .allowMainThreadQueries()\\n"
+              "            .build()\\n"
+              "        val repo = MemoryRepository(db.aiMemoryDao(), db.missionDao())\\n"
+              "        try {\\n"
+              "            val result = repo.saveMemoryWithDedup(\"Unapproved note\", \"This must not be stored by default.\")\\n"
+              "            assertFalse(result.saved)\\n"
+              "        } finally {\\n"
+              "            db.close()\\n"
+              "        }\\n"
+              "    }\\n\\n"
+          )
           if "memory repository denies saves when consent argument is omitted" not in s:
-              if test_marker not in s:
+              if marker not in s:
                   raise SystemExit("Could not locate Phase4 test insertion point")
-              s = s.replace(test_marker, regression + test_marker, 1)
+              s = s.replace(marker, regression + marker, 1)
           p.write_text(s)
           PY
 
