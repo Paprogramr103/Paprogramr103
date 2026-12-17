@@ -13,16 +13,18 @@ def replace_once(path, old, new):
     p.write_text(s.replace(old, new, 1), encoding="utf-8")
 
 replace_once("app/src/main/java/com/myra/assistant/ai/tools/AssistantPlanner.kt",
-'''            lower.contains("news") || lower.contains("khabar") || lower.contains("headlines") ||
+'''            lower.contains("news") || lower.contains("khabar") || lower.contains("headlines") || lower.contains("samachar") ||
                 lower.contains("current affairs") ||
-                clause.contains("खबर") || clause.contains("समाचार") ||
+                clause.contains("खबर") || clause.contains("समाचार") || clause.contains("अखबार") ||
+                clause.contains("न्यूज") || clause.contains("न्यूज़") ||
                 lower.contains("duniya me") || lower.contains("duniya mein") ||
                 clause.contains("दुनिया में") -> {
                 val topic = clause.replace(
-                    Regex("""(?i)\\b(news|khabar|headlines|latest|batao|dikhao|of|about|aaj|ki|current|affairs)\\b|आज|की|ताज़ा|ताजा|खबर|खबरें|समाचार|बताओ|दिखाओ"""),
+                    Regex("""(?i)\\b(news|khabar|headlines|latest|batao|dikhao|of|about|aaj|ka|ke|ki|current|affairs|samachar)\\b|आज|का|के|की|ताज़ा|ताजा|खबर|खबरें|समाचार|अखबार|न्यूज|न्यूज़|बताओ|दिखाओ"""),
                     " ",
                 ).trim().replace(Regex("\\\\s+"), " ")
-                PlannedStep(PlannedTaskKind.NEWS, "Fetch news: ${topic.ifEmpty { "Top India" }}", clause)
+                val cleanTopic = topic.ifEmpty { "Top India" }
+                PlannedStep(PlannedTaskKind.NEWS, "Fetch news: $cleanTopic", cleanTopic)
             }
 ''',
 '''            lower.contains("news") || lower.contains("khabar") || lower.contains("headlines") ||
