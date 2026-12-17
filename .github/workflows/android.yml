@@ -2,14 +2,14 @@ name: MYRA Android Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, myra-7-recovery]
     paths:
-      - "myra (5).zip"
+      - "myra (7).zip"
       - ".github/workflows/android.yml"
   pull_request:
-    branches: [main]
+    branches: [main, myra-7-recovery]
     paths:
-      - "myra (5).zip"
+      - "myra (7).zip"
       - ".github/workflows/android.yml"
   workflow_dispatch:
 
@@ -36,10 +36,10 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
-      - name: Verify and extract ONLY myra (5).zip
+      - name: Verify and extract ONLY myra (7).zip
         run: |
-          test -s "myra (5).zip"
-          unzip -q "myra (5).zip" -d myra-source
+          test -s "myra (7).zip"
+          unzip -q "myra (7).zip" -d myra-source
           test -f myra-source/gradlew
           test -f myra-source/gradle/wrapper/gradle-wrapper.jar
           test -f myra-source/app/build.gradle.kts
@@ -55,28 +55,6 @@ jobs:
           echo "=== Kotlin/Compose version declarations ==="
           grep -R -n -E 'kotlin|compose' myra-source/gradle/libs.versions.toml myra-source/build.gradle.kts myra-source/settings.gradle.kts 2>/dev/null || true
 
-      - name: Fix stale verification test API calls in extracted myra (5).zip
-        working-directory: myra-source
-        run: |
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("app/src/test/java/com/myra/assistant/Phase19FinalMasterVerificationTest.kt")
-          s = p.read_text()
-          replacements = {
-              "ToolRegistry.buildGeminiToolsDeclaration()": "ToolRegistry.geminiToolDeclarationsJson()",
-              "PcCompanionServer(app, scope) { _ -> }": "PcCompanionServer { _, _ -> }",
-          }
-          for old, new in replacements.items():
-              count = s.count(old)
-              if count != 1:
-                  raise SystemExit(f"Expected exactly one occurrence of {old!r}, found {count}; refusing unsafe patch")
-              s = s.replace(old, new, 1)
-          p.write_text(s)
-          print("Patched stale test API calls; production source and features unchanged.")
-          PY
-          echo "=== patched verification test lines ==="
-          sed -n '388,430p' app/src/test/java/com/myra/assistant/Phase19FinalMasterVerificationTest.kt
-
       - name: Inspect NetHunter action routing
         working-directory: myra-source
         run: |
@@ -87,6 +65,10 @@ jobs:
           echo "=== action type declarations ==="
           grep -R -n -E "enum class .*Action|sealed.*Action" app/src/main/java || true
 
+      - name: Verify Gradle plugin resolution
+        working-directory: myra-source
+        run: ./gradlew --no-daemon --stacktrace help
+
       - name: Generate local debug keystore
         working-directory: myra-source
         run: |
@@ -95,31 +77,6 @@ jobs:
       - name: Build MYRA debug APK
         working-directory: myra-source
         run: ./gradlew --no-daemon --refresh-dependencies --stacktrace assembleDebug
-
-      - name: Diagnose failing verification test against current source APIs
-        working-directory: myra-source
-        run: |
-          echo "=== failing test lines 360-440 ==="
-          sed -n '360,440p' app/src/test/java/com/myra/assistant/Phase19FinalMasterVerificationTest.kt
-          echo "=== Gemini tools declaration symbols ==="
-          grep -R -n -E "buildGeminiToolsDeclaration|GeminiToolsDeclaration|toolsDeclaration" app/src/main app/src/test || true
-          echo "=== candidate constructor/function around failing line 423 ==="
-          grep -R -n -E "MyraApplication|CoroutineScope|on.*Error|on.*Result" app/src/main/java/com/myra/assistant | head -160 || true
-          echo "=== ToolRegistry source files ==="
-          find app/src/main/java -iname '*ToolRegistry*' -o -iname '*Gemini*Tool*'
-          grep -R -n -E "object ToolRegistry|class ToolRegistry|fun .*Declaration|fun .*tools" app/src/main/java/com/myra/assistant
-          echo "=== PcCompanionServer declaration and constructors ==="
-          grep -R -n -B 12 -A 70 "class PcCompanionServer" app/src/main/java || true
-          grep -R -n -B 8 -A 45 "PcCompanionServer(" app/src/main/java || true
-          echo "=== SystemControlCoordinator declaration ==="
-          grep -R -n -B 8 -A 100 "class SystemControlCoordinator" app/src/main/java || true
-          echo "=== ToolRegistry candidate files and declarations ==="
-          find app/src/main/java -type f -name '*.kt' -print0 | xargs -0 grep -n -E "object ToolRegistry|class ToolRegistry|fun .*Declaration|fun .*tools" || true
-          echo "=== SystemControlCoordinator complete source ==="
-          sed -n '1,240p' app/src/main/java/com/myra/assistant/viewmodel/coordinators/SystemControlCoordinator.kt
-          echo "=== Verification test imports and failing test ==="
-          sed -n '1,90p' app/src/test/java/com/myra/assistant/Phase19FinalMasterVerificationTest.kt
-          sed -n '385,470p' app/src/test/java/com/myra/assistant/Phase19FinalMasterVerificationTest.kt
 
       - name: Run unit tests
         working-directory: myra-source
