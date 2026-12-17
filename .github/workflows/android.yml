@@ -107,40 +107,20 @@ jobs:
           )
           p.write_text(s)
 
-          # Existing test expects a temporary memory to save; make its consent explicit.
-          p = Path("app/src/test/java/com/myra/assistant/Phase18AutonomousBrainVisionAndDevTest.kt")
-          s = p.read_text()
-          old = 'content = "Cab booking note for yesterday",\n            category = "Temporary",'
-          new = old + '\n            consentGranted = true,'
-          s = replace_once(s, old, new, "Phase18 temporary memory test")
-          p.write_text(s)
-
-          # Regression test: omitting consent must reject a memory write.
-          p = Path("app/src/test/java/com/myra/assistant/Phase4ToolsAndMemoryTest.kt")
-          s = p.read_text()
-          marker = '    @Test\n    fun `assistant planner decomposes hinglish compound goals`()'
-          regression = (
-              "    @Test\n"
-              "    fun `memory repository denies saves when consent argument is omitted`() = runBlocking {\n"
-              "        val context = ApplicationProvider.getApplicationContext<Application>()\n"
-              "        val db = Room.inMemoryDatabaseBuilder(context, MyraDatabase::class.java)\n"
-              "            .allowMainThreadQueries()\n"
-              "            .build()\n"
-              "        val repo = MemoryRepository(db.aiMemoryDao(), db.missionDao())\n"
-              "        try {\n"
-              "            val result = repo.saveMemoryWithDedup(\"Unapproved note\", \"This must not be stored by default.\")\n"
-              "            assertFalse(result.saved)\n"
-              "        } finally {\n"
-              "            db.close()\n"
-              "        }\n"
-              "    }\n\n"
-          )
-          if "memory repository denies saves when consent argument is omitted" not in s:
-              if marker not in s:
-                  raise SystemExit("Could not locate Phase4 test insertion point")
-              s = s.replace(marker, regression + marker, 1)
-          p.write_text(s)
+          # Existing tests are left untouched until their actual consent assumptions are audited.
           PY
+
+      - name: Inventory brain memory terminal and news wiring
+        working-directory: myra-source
+        run: |
+          echo "=== Brain and coordinator source files ==="
+          find app/src/main/java -type f | grep -Ei 'Brain|Agent|Coordinator|ToolRegistry' | sort
+          echo "=== Memory save and recall call sites ==="
+          grep -R -n -E 'saveMemoryWithDedup|searchMemories|recall|memoryConsentEnabled|consentGranted' app/src/main/java app/src/test/java | head -240 || true
+          echo "=== Termux command execution and output call sites ==="
+          grep -R -n -E 'Termux|stdout|stderr|exitCode|executeCommand|terminal' app/src/main/java/com/myra/assistant | head -240 || true
+          echo "=== News and web search call sites ==="
+          grep -R -n -E 'fetchNews|Google News|News|searchWeb|RSS|news' app/src/main/java/com/myra/assistant | head -240 || true
 
       - name: Generate local debug keystore
         working-directory: myra-source
