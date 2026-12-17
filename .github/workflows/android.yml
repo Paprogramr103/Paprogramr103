@@ -118,22 +118,22 @@ jobs:
           # Regression test: omitting consent must reject a memory write.
           p = Path("app/src/test/java/com/myra/assistant/Phase4ToolsAndMemoryTest.kt")
           s = p.read_text()
-          marker = '    @Test\\n    fun `assistant planner decomposes hinglish compound goals`()'
+          marker = '    @Test\n    fun `assistant planner decomposes hinglish compound goals`()'
           regression = (
-              "    @Test\\n"
-              "    fun `memory repository denies saves when consent argument is omitted`() = runBlocking {\\n"
-              "        val context = ApplicationProvider.getApplicationContext<Application>()\\n"
-              "        val db = Room.inMemoryDatabaseBuilder(context, MyraDatabase::class.java)\\n"
-              "            .allowMainThreadQueries()\\n"
-              "            .build()\\n"
-              "        val repo = MemoryRepository(db.aiMemoryDao(), db.missionDao())\\n"
-              "        try {\\n"
-              "            val result = repo.saveMemoryWithDedup(\"Unapproved note\", \"This must not be stored by default.\")\\n"
-              "            assertFalse(result.saved)\\n"
-              "        } finally {\\n"
-              "            db.close()\\n"
-              "        }\\n"
-              "    }\\n\\n"
+              "    @Test\n"
+              "    fun `memory repository denies saves when consent argument is omitted`() = runBlocking {\n"
+              "        val context = ApplicationProvider.getApplicationContext<Application>()\n"
+              "        val db = Room.inMemoryDatabaseBuilder(context, MyraDatabase::class.java)\n"
+              "            .allowMainThreadQueries()\n"
+              "            .build()\n"
+              "        val repo = MemoryRepository(db.aiMemoryDao(), db.missionDao())\n"
+              "        try {\n"
+              "            val result = repo.saveMemoryWithDedup(\"Unapproved note\", \"This must not be stored by default.\")\n"
+              "            assertFalse(result.saved)\n"
+              "        } finally {\n"
+              "            db.close()\n"
+              "        }\n"
+              "    }\n\n"
           )
           if "memory repository denies saves when consent argument is omitted" not in s:
               if marker not in s:
