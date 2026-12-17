@@ -272,6 +272,22 @@ if "// Publish RUNNING before dispatch" not in controller_source:
         encoding="utf-8",
     )
 
+main_vm_file = root / "app/src/main/java/com/myra/assistant/viewmodel/MainViewModel.kt"
+main_vm_source = main_vm_file.read_text(encoding="utf-8")
+old_prefixes = '            "solve ", "yaad rakho", "remember ", "recall ",'
+new_prefixes = '            "solve ", "yaad rakho", "yaad rakhna", "याद रखो", "याद रखना", "forget ", "bhool jao", "remember ", "recall ",'
+if new_prefixes not in main_vm_source:
+    if old_prefixes not in main_vm_source:
+        raise SystemExit("Patch precondition failed for MainViewModel explicit brain prefixes")
+    main_vm_source = main_vm_source.replace(old_prefixes, new_prefixes, 1)
+old_hindi = '            cleaned.contains("याद रखो") ||'
+new_hindi = '            cleaned.contains("याद रखो") ||\n            cleaned.contains("याद रखना") ||\n            cleaned.contains("भूल जाओ") ||'
+if new_hindi not in main_vm_source:
+    if old_hindi not in main_vm_source:
+        raise SystemExit("Patch precondition failed for MainViewModel Hindi memory route")
+    main_vm_source = main_vm_source.replace(old_hindi, new_hindi, 1)
+main_vm_file.write_text(main_vm_source, encoding="utf-8")
+
 termux_test_file = root / "app/src/test/java/com/myra/assistant/Phase21TermuxCallbackRaceTest.kt"
 termux_test_file.parent.mkdir(parents=True, exist_ok=True)
 termux_test_file.write_text(r'''package com.myra.assistant
