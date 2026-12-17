@@ -293,12 +293,9 @@ termux_test_file.parent.mkdir(parents=True, exist_ok=True)
 termux_test_file.write_text(r'''package com.myra.assistant
 
 import android.app.Application
-import android.app.PendingIntent
-import android.content.Intent
-import android.os.Bundle
 import androidx.test.core.app.ApplicationProvider
 import com.myra.assistant.dev.ExecutionStage
-import com.myra.assistant.dev.TermuxCommandResultReceiver
+import com.myra.assistant.dev.TermuxCallbackPayload
 import com.myra.assistant.dev.TermuxDevBridge
 import com.myra.assistant.dev.TermuxExecutionCallbackBus
 import com.myra.assistant.dev.TermuxExecutionController
@@ -324,22 +321,22 @@ class Phase21TermuxCallbackRaceTest {
         TermuxExecutionCallbackBus.clearInMemoryPendingForTests()
         TermuxExecutionStore.clearAll(app)
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
-        val controller = TermuxExecutionController(
+        lateinit var controller: TermuxExecutionController
+        controller = TermuxExecutionController(
             termuxBridge = TermuxDevBridge(app),
             scope = scope,
-            intentDispatcher = { commandIntent ->
-                val callback = commandIntent.getParcelableExtra(
-                    TermuxDevBridge.EXTRA_PENDING_INTENT,
-                    PendingIntent::class.java,
-                )!!
-                val result = Bundle().apply {
-                    putString(TermuxDevBridge.RESULT_KEY_STDOUT, "instant result")
-                    putInt(TermuxDevBridge.RESULT_KEY_EXIT_CODE, 0)
-                }
-                callback.send(
-                    app,
-                    0,
-                    Intent().putExtra(TermuxDevBridge.EXTRA_RESULT_BUNDLE, result),
+            intentDispatcher = {
+                // Simulate Termux returning immediately, before its IPC call returns to MYRA.
+                val running = controller.state.value.executions.first()
+                TermuxExecutionCallbackBus.dispatch(
+                    TermuxCallbackPayload(
+                        executionId = running.id,
+                        nonce = running.callbackNonce,
+                        stdout = "instant result",
+                        stderr = "",
+                        exitCode = 0,
+                    ),
+                    context = app,
                 )
                 Result.success("Dispatched")
             },
