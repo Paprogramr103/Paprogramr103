@@ -277,7 +277,6 @@ replace_once("app/src/test/java/com/myra/assistant/Phase9cSettingsAndDiagnostics
 '''        // Eight Mood choices are the only user-facing behavior modes.
         composeRule.onNodeWithTag("settings_section_identity").assertIsDisplayed()
         composeRule.onNodeWithTag("personality_professional").assertDoesNotExist()
-        var savedMood: MyraMood? = null
         composeRule.onNodeWithTag("settings_list")
             .performScrollToNode(hasTestTag("settings_section_mood"))
         composeRule.onNodeWithTag("settings_section_mood").assertIsDisplayed().performClick()
@@ -298,6 +297,13 @@ replace_once("app/src/test/java/com/myra/assistant/Phase9cSettingsAndDiagnostics
 ''',
 '''        assertEquals(MyraMood.PROFESSIONAL, savedMood)
         assertEquals(PersonalityMode.GF, savedPersonality) // legacy preference remains unchanged
+''')
+
+replace_once("app/src/test/java/com/myra/assistant/Phase9cSettingsAndDiagnosticsUiTest.kt",
+'''        var savedPersonality: PersonalityMode? = null
+''',
+'''        var savedPersonality: PersonalityMode? = null
+        var savedMood: MyraMood? = null
 ''')
 
 print("Live verification patch applied.")
