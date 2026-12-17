@@ -55,6 +55,9 @@ jobs:
           echo "=== Kotlin/Compose version declarations ==="
           grep -R -n -E 'kotlin|compose' myra-source/gradle/libs.versions.toml myra-source/build.gradle.kts myra-source/settings.gradle.kts 2>/dev/null || true
 
+      - name: Apply reviewed MYRA 7 source hardening patches
+        run: python3 .github/scripts/patch_myra_source.py myra-source
+
       - name: Audit Termux bridge and workspace wiring
         working-directory: myra-source
         run: |
@@ -107,13 +110,13 @@ jobs:
       - name: Package extracted source for implementation audit
         working-directory: myra-source
         run: |
-          zip -qr ../MYRA-source-audit.zip . -x '**/.gradle/**' '**/build/**' '**/.git/**'
+          zip -qr ../MYRA-7-patched-source.zip . -x '**/.gradle/**' '**/build/**' '**/.git/**'
 
       - name: Upload extracted source audit snapshot
         uses: actions/upload-artifact@v4
         with:
-          name: MYRA-source-audit
-          path: MYRA-source-audit.zip
+          name: MYRA-7-patched-source
+          path: MYRA-7-patched-source.zip
           if-no-files-found: error
           retention-days: 7
 
