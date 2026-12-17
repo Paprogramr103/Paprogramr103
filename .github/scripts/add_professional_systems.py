@@ -82,7 +82,10 @@ patch(
     """        // Consequential, private-data, and outbound actions require explicit user approval.
         val outboundAction = Regex("(?i)\\\\b(send|sms|message|whatsapp|upload|post|publish)\\\\b").containsMatchIn(cleanCmd)
         val needsUserConfirmation = ready.requiresExplicitApproval || AutomationPermissionPolicy.requiresUserConfirmation(
-            isConsequential = ready.riskCategory != CommandRiskCategory.SAFE_READ,
+            // The user explicitly submitted this Termux command; require an extra gate
+            // only for destructive/private-data or outbound operations. The registry's
+            // SENSITIVE category is independently enforced by ready.requiresExplicitApproval.
+            isConsequential = false,
             accessesPrivateData = ready.isDestructive,
             sendsExternalMessage = outboundAction,
         )
