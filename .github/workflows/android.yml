@@ -141,15 +141,15 @@ jobs:
           for attempt in 1 2 3; do
             log_file="$(mktemp)"
             set +e
-            ./gradlew --no-daemon testDebugUnitTest > "$log_file" 2>&1
+            ./gradlew --no-daemon --no-configuration-cache testDebugUnitTest > "$log_file" 2>&1
             status=$?
             set -e
             cat "$log_file"
             if [ "$status" -eq 0 ]; then
               exit 0
             fi
-            if grep -Eq "could not resolve plugin artifact|Plugin \\[id:.*was not found|MavenArtifactFetcher.java:129" "$log_file" && grep -q "java.io.IOException" "$log_file" && [ "$attempt" -lt 3 ]; then
-              echo "Transient dependency/artifact download failure; retrying unit tests ($attempt/3)..."
+            if grep -Eq "could not resolve plugin artifact|Plugin \\[id:.*was not found|MavenArtifactFetcher.java:129|Received status code 429|HTTP 429|Too Many Requests" "$log_file" && [ "$attempt" -lt 3 ]; then
+              echo "Transient Maven/Gradle dependency throttling; retrying unit tests ($attempt/3)..."
               sleep 25
             else
               exit "$status"
