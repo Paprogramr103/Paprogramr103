@@ -70,6 +70,9 @@ jobs:
       - name: Unify legacy personality presets under the eight-mode Brain
         run: python3 .github/scripts/unify_brain_modes.py myra-source
 
+      - name: Diagnose actual Planner routing anchors before source patching
+        run: python3 .github/scripts/inspect_planner.py myra-source
+
       - name: Fix and verify live News, Memory Recall, Aoede and Termux result paths
         run: python3 .github/scripts/add_live_verification.py myra-source
 
