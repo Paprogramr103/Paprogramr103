@@ -60,7 +60,8 @@ replace_once("app/src/main/java/com/myra/assistant/viewmodel/coordinators/Assist
 '''                val hits = memoryRepo.semanticSearch(arg.ifEmpty { fallback }, limit = 5)
 ''',
 '''                // Empty query means recall the top approved memories, not search the literal question.
-                val hits = memoryRepo.semanticSearch(arg, limit = 5)
+                val recallQuery = arg.replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+                val hits = memoryRepo.semanticSearch(recallQuery, limit = 5)
 ''')
 replace_once("app/src/main/java/com/myra/assistant/ai/tools/WebSearchAndNewsTool.kt",
 '''                AiToolResult(
