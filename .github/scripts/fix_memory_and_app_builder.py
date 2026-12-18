@@ -66,6 +66,16 @@ patch(
     "Natural voice/chat app-builder intent reaches Dev Studio"
 )
 
+# Keep automation result reporting truthful: Accessibility ACTION_* acceptance is not
+# proof that the target app visibly completed the requested state change.
+phone = "app/src/main/java/com/myra/assistant/system/PhoneControlExtensions.kt"
+patch(
+    phone,
+    '''                "Tapped '${matchedLabel ?: normalized}' in $appLabel via Accessibility.",''',
+    '''                "Accessibility accepted the tap on '${matchedLabel ?: normalized}' in $appLabel. The target app's resulting state still needs visual/user confirmation; MYRA does not claim that a downstream action (such as sending, liking, or subscribing) completed.",''',
+    "Truthful Accessibility action result (accepted vs completed)"
+)
+
 # Add a real RSS search provider. Wikipedia OpenSearch + DuckDuckGo Instant Answer
 # are not general web search engines and often return no useful results for current queries.
 news_tool = "app/src/main/java/com/myra/assistant/ai/tools/WebSearchAndNewsTool.kt"
