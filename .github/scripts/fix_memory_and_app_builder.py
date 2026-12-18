@@ -66,6 +66,36 @@ patch(
     "Natural voice/chat app-builder intent reaches Dev Studio"
 )
 
+# Add a real RSS search provider. Wikipedia OpenSearch + DuckDuckGo Instant Answer
+# are not general web search engines and often return no useful results for current queries.
+news_tool = "app/src/main/java/com/myra/assistant/ai/tools/WebSearchAndNewsTool.kt"
+patch(
+    news_tool,
+    '''        // 2. DuckDuckGo Instant Answer API
+        runCatching {''',
+    '''        // 2. Bing's public RSS search endpoint provides actual indexed web results
+        // with publisher URLs; keep source links clickable and do not fabricate snippets.
+        runCatching {
+            val rssUrl = "https://www.bing.com/search?format=rss&q=$encoded"
+            val req = Request.Builder().url(rssUrl)
+                .header("User-Agent", "Mozilla/5.0 (compatible; MYRA-Assistant/1.0)")
+                .build()
+            httpClient.newCall(req).execute().use { resp ->
+                if (resp.isSuccessful) {
+                    val rssItems = parseRssItems(resp.body?.string().orEmpty(), maxItems = 6)
+                    rssItems.forEach { item ->
+                        if (links.none { it.url == item.url }) links.add(item)
+                        if (item.title.isNotBlank()) snippets.add("${item.title}${if (item.source.isNotBlank()) " — ${item.source}" else ""}")
+                    }
+                }
+            }
+        }
+
+        // 3. DuckDuckGo Instant Answer API (supplemental, not the primary search provider)
+        runCatching {''',
+    "Real Bing RSS web search results with publisher links"
+)
+
 # Add explicit Hindi app-builder phrases to the main direct-tool classifier so that
 # requests are not treated as ordinary Gemini conversation if they bypass the above branch.
 patch(
