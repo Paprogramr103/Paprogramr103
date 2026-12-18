@@ -86,15 +86,15 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-      - name: Inspect failing test APIs before repair
+      - name: Inspect available test sources (non-blocking)
         working-directory: myra-source
         run: |
-          echo "=== Failing test section 370-440 ==="
-          sed -n '370,440p' app/src/test/java/com/myra/assistant/Phase19FinalMasterVerificationTest.kt
-          echo "=== Gemini declaration implementations ==="
-          grep -R -n -E "buildGeminiToolsDeclaration|GeminiToolsDeclaration|toolsDeclaration" app/src/main/java app/src/test/java || true
-          echo "=== Suspect constructor/factory declarations ==="
-          grep -R -n -E "class .*Memory|fun .*Memory|class .*Brain|fun .*Brain" app/src/main/java/com/myra/assistant | head -100
+          echo "=== Available app unit test files ==="
+          find app/src/test -type f -name '*.kt' -print 2>/dev/null | sort || true
+          echo "=== Gemini tool declaration symbols ==="
+          grep -R -n -E "buildGeminiToolsDeclaration|GeminiToolsDeclaration|toolsDeclaration" app/src/main/java app/src/test/java 2>/dev/null || true
+          echo "=== Memory and brain declarations ==="
+          grep -R -n -E "class .*Memory|fun .*Memory|class .*Brain|fun .*Brain" app/src/main/java/com/myra/assistant 2>/dev/null | head -100 || true
       - name: Run unit tests
         working-directory: myra-source
         run: ./gradlew --no-daemon testDebugUnitTest
